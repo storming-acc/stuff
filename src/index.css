@@ -429,18 +429,12 @@ a {
   box-shadow: 0 0 0 5px rgba(255, 107, 71, 0.15);
 }
 
-.eyebrow-rule {
-  width: 56px;
-  height: 1px;
-  background: var(--ink);
-}
-
 .hero-portrait {
   position: absolute;
   z-index: 2;
   top: 17%;
   right: 6.5%;
-  width: min(31vw, 440px);
+  width: min(26vw, 360px);
   aspect-ratio: 1;
   transform: translate3d(0, calc(var(--hero-p) * 100px), 0) scale(calc(1 + var(--hero-p) * 0.24)) rotate(calc(var(--hero-p) * 8deg));
   opacity: calc(1 - var(--hero-p) * 0.55);
@@ -482,10 +476,10 @@ a {
 .portrait-note {
   position: absolute;
   right: 0;
-  bottom: -42px;
-  font-family: monospace;
-  font-size: 9px;
-  letter-spacing: 0.12em;
+  bottom: -32px;
+  color: #6b6d64;
+  font-size: 11px;
+  font-style: italic;
 }
 
 .hero-title {
@@ -496,7 +490,7 @@ a {
   margin: 0;
   transform: translate3d(0, calc(var(--hero-p) * -100px), 0);
   opacity: calc(1 - var(--hero-p) * 0.75);
-  font-size: clamp(88px, 12.2vw, 186px);
+  font-size: clamp(76px, 10vw, 148px);
   font-weight: 800;
   letter-spacing: -0.095em;
   line-height: 0.76;
@@ -939,7 +933,7 @@ a {
 .scene-avatar {
   width: 100%;
   height: 100%;
-  transform: scale(calc(1.25 - var(--scene-p) * 0.2));
+  transform: scale(calc(1.08 - var(--scene-p) * 0.08));
   object-fit: cover;
   object-position: center;
 }
@@ -955,26 +949,23 @@ a {
   z-index: 2;
   top: 42px;
   left: 48px;
-  display: flex;
-  flex-direction: column;
   color: white;
-  font-family: monospace;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  line-height: 1.7;
+  font-size: 13px;
+  font-style: italic;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.24);
 }
 
 .scene-title {
   position: absolute;
   z-index: 2;
-  bottom: 3%;
-  left: 50%;
-  transform: translate(-50%, calc(110px - var(--scene-p) * 110px));
+  bottom: 6%;
+  left: clamp(24px, 7vw, 88px);
+  transform: translateY(calc(36px - var(--scene-p) * 36px));
   color: white;
-  font-size: clamp(70px, 13vw, 200px);
-  font-weight: 700;
-  letter-spacing: -0.09em;
-  line-height: 0.8;
+  font-size: clamp(44px, 7vw, 104px);
+  font-weight: 600;
+  letter-spacing: -0.075em;
+  line-height: 0.9;
   white-space: nowrap;
   will-change: transform;
 }
@@ -984,20 +975,10 @@ a {
   z-index: 2;
   top: 42px;
   right: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  color: white;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.scene-corner span {
-  margin-top: 4px;
-  font-family: monospace;
-  font-size: 8px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+  font-weight: 500;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.24);
 }
 
 /* Details and decoder */
@@ -2493,7 +2474,7 @@ a {
 
   .hero-portrait {
     right: 2%;
-    width: 37vw;
+    width: 30vw;
   }
 
   .hero-title {
@@ -2611,22 +2592,22 @@ a {
   }
 
   .hero-portrait {
-    top: 16%;
-    right: -5%;
-    width: 61vw;
+    top: 18%;
+    right: 0;
+    width: 47vw;
   }
 
   .portrait-note {
-    right: 10px;
-    bottom: -30px;
-    font-size: 7px;
+    right: 8px;
+    bottom: -24px;
+    font-size: 9px;
   }
 
   .hero-title {
     top: 42%;
     left: 0;
-    font-size: clamp(74px, 23.5vw, 110px);
-    line-height: 0.77;
+    font-size: clamp(62px, 18.5vw, 88px);
+    line-height: 0.82;
   }
 
   .title-line-two {
@@ -2741,24 +2722,26 @@ a {
   }
 
   .scene-frame {
-    clip-path: inset(calc(24% - var(--scene-p) * 24%) calc(12% - var(--scene-p) * 12%) round calc(180px - var(--scene-p) * 156px));
+    transform: scale(calc(0.88 + var(--scene-p) * 0.07));
+    clip-path: inset(calc(24% - var(--scene-p) * 11%) calc(12% - var(--scene-p) * 4%) round calc(180px - var(--scene-p) * 130px));
   }
 
   .scene-caption {
     top: 28px;
     left: 22px;
-    font-size: 8px;
+    font-size: 11px;
   }
 
   .scene-corner {
     top: 28px;
     right: 22px;
-    font-size: 10px;
+    font-size: 9px;
   }
 
   .scene-title {
-    bottom: 7%;
-    font-size: 20vw;
+    bottom: 9%;
+    left: 22px;
+    font-size: clamp(32px, 9vw, 54px);
   }
 
   .details-layout {

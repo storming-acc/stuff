@@ -631,15 +631,13 @@ export default function App() {
           <div className="hero-inner">
             <div className="hero-eyebrow hero-enter" style={{ "--enter-delay": "80ms" } as CSSProperties}>
               <span className="status-dot" />
-              Personal profile
-              <span className="eyebrow-rule" />
-              001
+              A little about me
             </div>
 
             <div className="hero-portrait hero-enter" style={{ "--enter-delay": "240ms" } as CSSProperties}>
               <div className="portrait-disc" aria-hidden="true" />
               <Avatar className="hero-avatar" eager />
-              <span className="portrait-note">THE ORIGINAL / 2048 PX</span>
+              <span className="portrait-note">my pfp</span>
             </div>
 
             <h1 className="hero-title" id="hero-title" aria-label="storm_tuff">
@@ -675,9 +673,9 @@ export default function App() {
             {[0, 1].map((group) => (
               <div className="ticker-group" key={group}>
                 <span>STORM_TUFF</span><i />
-                <span>PERSONAL PROFILE</span><i />
-                <span>EST. {account.created.getFullYear()}</span><i />
-                <span>ONE OF ONE</span><i />
+                <span>A LITTLE CORNER OF THE INTERNET</span><i />
+                <span>HERE SINCE {account.created.getFullYear()}</span><i />
+                <span>JUST ME</span><i />
               </div>
             ))}
           </div>
@@ -745,9 +743,9 @@ export default function App() {
               <Avatar className="scene-avatar" />
               <div className="scene-shade" />
             </div>
-            <div className="scene-caption"><span>THE PICTURE</span><span>BEHIND THE NAME</span></div>
+            <div className="scene-caption">one of my favorite photos</div>
             <div className="scene-title" aria-hidden="true">storm_tuff</div>
-            <div className="scene-corner">@{USER.username}<span>PROFILE PORTRAIT</span></div>
+            <div className="scene-corner">@{USER.username}</div>
           </div>
         </section>
 
