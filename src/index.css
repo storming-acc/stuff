@@ -74,6 +74,73 @@ a {
   overflow: clip;
 }
 
+.music-gate {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  padding: 24px;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, #18232c 0, #090e14 50%, #05080d 100%);
+  color: var(--paper);
+  opacity: 1;
+  transition: opacity 800ms ease;
+}
+
+.music-gate.is-leaving {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 800ms ease, visibility 0s linear 800ms;
+}
+
+.music-gate-content {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.music-gate-kicker {
+  margin-bottom: 24px;
+  color: var(--lime);
+  font: 9px/1.4 monospace;
+  letter-spacing: 0.2em;
+}
+
+.music-gate h1 {
+  margin: 0;
+  font-size: clamp(54px, 10vw, 112px);
+  font-weight: 700;
+  letter-spacing: -0.08em;
+  line-height: 0.95;
+}
+
+.music-gate p {
+  margin: 20px 0 32px;
+  color: #a9b8c3;
+  font-size: 13px;
+}
+
+.music-gate button {
+  display: inline-flex;
+  min-height: 56px;
+  padding: 0 24px;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.music-gate button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(189, 255, 65, 0.18);
+}
+
 .skip-link {
   position: fixed;
   z-index: 200;
@@ -1760,16 +1827,6 @@ a {
   font-weight: 600;
 }
 
-.music-description > span {
-  display: block;
-  margin-top: 14px;
-  color: #657886;
-  font-family: monospace;
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .music-main-button {
   display: flex;
   min-width: 285px;
@@ -1844,63 +1901,6 @@ a {
   width: 100%;
   height: 100%;
   border: 0;
-}
-
-.track-sequence {
-  display: grid;
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  grid-template-columns: minmax(200px, auto) 1fr;
-  align-items: center;
-  gap: 28px;
-}
-
-.track-sequence > a {
-  justify-self: end;
-  color: var(--lime);
-  font-family: monospace;
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.track-sequence > a:hover {
-  text-decoration: underline;
-}
-
-.track-sequence > div {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 4px 12px;
-  opacity: 0.38;
-  transition: opacity 0.5s;
-}
-
-.track-sequence > div.current {
-  opacity: 1;
-}
-
-.track-sequence span {
-  grid-row: 1 / 3;
-  color: var(--lime);
-  font-family: monospace;
-  font-size: 8px;
-  letter-spacing: 0.1em;
-  writing-mode: vertical-rl;
-}
-
-.track-sequence strong {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.track-sequence small {
-  color: #748794;
-  font-family: monospace;
-  font-size: 8px;
 }
 
 /* The person I love */
@@ -2853,28 +2853,6 @@ a {
   .music-main-button {
     width: 100%;
     min-width: 0;
-  }
-
-  .track-sequence {
-    margin-top: 30px;
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .track-sequence > a {
-    justify-self: start;
-  }
-
-  .track-sequence > div {
-    gap: 4px 8px;
-  }
-
-  .track-sequence strong {
-    font-size: 10px;
-  }
-
-  .track-sequence small {
-    font-size: 6px;
   }
 
   .love-section {

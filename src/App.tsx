@@ -250,10 +250,18 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(0.65);
   const [musicPlayerReady, setMusicPlayerReady] = useState(false);
+  const [gateVisible, setGateVisible] = useState(true);
+  const [gateLeaving, setGateLeaving] = useState(false);
   const musicFrameRef = useRef<HTMLIFrameElement>(null);
   const activeVideoRef = useRef(FLY_AWAY.videoId);
+  const trackTimesRef = useRef<Record<string, number>>({
+    [FLY_AWAY.videoId]: 0,
+    [LOVE_SONG.videoId]: 0,
+  });
   const playingRef = useRef(false);
   const volumeRef = useRef(0.65);
+  const startRequestedRef = useRef(false);
+  const gateTimerRef = useRef<number | null>(null);
   const musicTransitionTimersRef = useRef<number[]>([]);
   const currentSong = loveActive ? LOVE_SONG : FLY_AWAY;
   const toastTimer = useRef<number | null>(null);
@@ -279,6 +287,25 @@ export default function App() {
     musicTransitionTimersRef.current.push(timer);
   };
 
+  const startMusic = () => {
+    startRequestedRef.current = false;
+    sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
+    if (volumeRef.current > 0) sendMusicCommand("unMute");
+    else sendMusicCommand("mute");
+    sendMusicCommand("playVideo");
+    playingRef.current = true;
+    setPlaying(true);
+  };
+
+  const enterSite = () => {
+    if (gateLeaving) return;
+    window.scrollTo(0, 0);
+    startRequestedRef.current = true;
+    if (musicPlayerReady) startMusic();
+    setGateLeaving(true);
+    gateTimerRef.current = window.setTimeout(() => setGateVisible(false), 800);
+  };
+
   const toggleMusic = () => {
     clearMusicTransition();
     const nextPlaying = !playingRef.current;
@@ -302,17 +329,19 @@ export default function App() {
   const onMusicPlayerLoad = () => {
     sendMusicCommand("addEventListener", ["onStateChange"]);
     sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
-    if (volumeRef.current > 0) sendMusicCommand("unMute");
     setMusicPlayerReady(true);
+    if (startRequestedRef.current) startMusic();
   };
 
   useEffect(() => {
     if (!musicPlayerReady || activeVideoRef.current === currentSong.videoId) return;
     clearMusicTransition();
-    activeVideoRef.current = currentSong.videoId;
+    const nextVideoId = currentSong.videoId;
+    const resumeAt = trackTimesRef.current[nextVideoId] ?? 0;
 
     if (!playingRef.current) {
-      sendMusicCommand("cueVideoById", [currentSong.videoId]);
+      activeVideoRef.current = nextVideoId;
+      sendMusicCommand("cueVideoById", [nextVideoId, resumeAt]);
       return;
     }
 
@@ -324,7 +353,8 @@ export default function App() {
         return;
       }
 
-      sendMusicCommand("loadVideoById", [currentSong.videoId]);
+      activeVideoRef.current = nextVideoId;
+      sendMusicCommand("loadVideoById", [nextVideoId, resumeAt]);
       const fadeIn = (fadeStep: number) => {
         sendMusicCommand("setVolume", [Math.round(volumeRef.current * (fadeStep / steps) * 100)]);
         if (fadeStep < steps) {
@@ -339,15 +369,44 @@ export default function App() {
     fadeOut(1);
   }, [currentSong, musicPlayerReady]);
 
-  useEffect(() => () => clearMusicTransition(), []);
+  useEffect(() => {
+    if (!musicPlayerReady || !playing) return;
+    const timer = window.setInterval(() => sendMusicCommand("getCurrentTime"), 750);
+    return () => window.clearInterval(timer);
+  }, [musicPlayerReady, playing]);
+
+  useEffect(() => {
+    if (!gateVisible) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [gateVisible]);
+
+  useEffect(() => () => {
+    clearMusicTransition();
+    if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const onPlayerMessage = (event: MessageEvent) => {
       if (event.origin !== "https://www.youtube-nocookie.com" && event.origin !== "https://www.youtube.com") return;
       if (typeof event.data !== "string") return;
       try {
-        const message = JSON.parse(event.data) as { event?: string; info?: number; infoDelivery?: { playerState?: number } };
-        const state = message.event === "infoDelivery" ? message.infoDelivery?.playerState : message.info;
+        const message = JSON.parse(event.data) as {
+          event?: string;
+          info?: number | { playerState?: number; currentTime?: number };
+          infoDelivery?: { playerState?: number; currentTime?: number };
+        };
+        const details = message.infoDelivery
+          ?? (typeof message.info === "object" ? message.info : undefined);
+        if (typeof details?.currentTime === "number") {
+          trackTimesRef.current[activeVideoRef.current] = details.currentTime;
+        }
+        const state = message.event === "infoDelivery"
+          ? details?.playerState
+          : typeof message.info === "number" ? message.info : details?.playerState;
         if ((message.event === "onStateChange" || message.event === "infoDelivery") && typeof state === "number") {
           const isPlaying = state === 1 || state === 3;
           playingRef.current = isPlaying;
@@ -507,6 +566,18 @@ export default function App() {
 
   return (
     <div className="site-shell">
+      {gateVisible && (
+        <div className={`music-gate ${gateLeaving ? "is-leaving" : ""}`} role="dialog" aria-modal="true" aria-label="Start the music and enter the page">
+          <div className="music-gate-content">
+            <span className="music-gate-kicker">A LITTLE SONG FOR YOU</span>
+            <h1>Come fly away.</h1>
+            <p>TheFatRat · Fly Away</p>
+            <button type="button" onClick={enterSite} autoFocus>
+              <Icon name="play" size={18} /> Enter &amp; play
+            </button>
+          </div>
+        </div>
+      )}
       <a className="skip-link" href="#overview">Skip to profile</a>
 
       <header className={`site-header ${scrolled ? "is-scrolled" : ""} ${loveActive ? "on-love" : ""}`}>
@@ -826,28 +897,23 @@ export default function App() {
             </Reveal>
             <Reveal className="music-bottom" delay={120}>
               <div className="music-description">
-                <p>The music tries to start as soon as the page opens. It begins with <strong>“Fly Away” by TheFatRat featuring Anjulie</strong>, then softly blends into <strong>“Until I Found You” by Stephen Sanchez</strong> when you reach the love section.</p>
-                <span>If autoplay is blocked by your browser, tap play · tracks fade between each other</span>
+                <p><strong>{currentSong.title}</strong> · {currentSong.artist}</p>
               </div>
               <button className={`music-main-button ${playing ? "is-playing" : ""}`} type="button" onClick={toggleMusic} aria-pressed={playing}>
                 <span className="music-button-icon"><Icon name={playing ? "pause" : "play"} size={28} /></span>
-                <span><small>{playing ? "NOW PLAYING" : "AUTOPLAY · TAP IF BLOCKED"}</small><strong>{playing ? `Pause ${currentSong.title}` : `Play ${currentSong.title}`}</strong></span>
+                <span><small>{playing ? "NOW PLAYING" : "READY"}</small><strong>{playing ? `Pause ${currentSong.title}` : `Play ${currentSong.title}`}</strong></span>
               </button>
             </Reveal>
             <div className="music-embed">
               <iframe
                 ref={musicFrameRef}
                 title={`${currentSong.title} by ${currentSong.artist} official music video`}
-                src={`https://www.youtube-nocookie.com/embed/cMg8KaMdDYo?enablejsapi=1&playsinline=1&controls=1&rel=0&autoplay=1&origin=${encodeURIComponent(window.location.origin)}`}
+                src={`https://www.youtube-nocookie.com/embed/cMg8KaMdDYo?enablejsapi=1&playsinline=1&controls=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`}
                 onLoad={onMusicPlayerLoad}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allowFullScreen
               />
-            </div>
-            <div className="track-sequence" aria-label="Featured track">
-              <div className="current"><span>TRACK</span><strong>{currentSong.title}</strong><small>{currentSong.artist}</small></div>
-              <a href={`https://www.youtube.com/watch?v=${currentSong.videoId}`} target="_blank" rel="noreferrer">Open official video ↗</a>
             </div>
           </div>
         </section>
@@ -922,7 +988,7 @@ export default function App() {
 
             <div className="love-music-status">
               <span className={`love-pulse ${playing ? "active" : ""}`}><i /><i /><i /></span>
-              <div><span>{LOVE_SONG.title.toUpperCase()} · {LOVE_SONG.artist.toUpperCase()}</span><strong>{playing ? `${LOVE_SONG.title} is playing for this part` : "A real love song for this part of the page"}</strong></div>
+              <div><span>{LOVE_SONG.title.toUpperCase()} · {LOVE_SONG.artist.toUpperCase()}</span><strong>{playing ? "Playing" : "Paused"}</strong></div>
               <button type="button" onClick={toggleMusic}><Icon name={playing ? "pause" : "play"} size={17} />{playing ? "Pause" : "Play"}</button>
             </div>
           </div>
