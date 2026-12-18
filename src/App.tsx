@@ -252,6 +252,9 @@ export default function App() {
   const [musicPlayerReady, setMusicPlayerReady] = useState(false);
   const musicFrameRef = useRef<HTMLIFrameElement>(null);
   const activeVideoRef = useRef(FLY_AWAY.videoId);
+  const playingRef = useRef(false);
+  const volumeRef = useRef(0.65);
+  const musicTransitionTimersRef = useRef<number[]>([]);
   const currentSong = loveActive ? LOVE_SONG : FLY_AWAY;
   const toastTimer = useRef<number | null>(null);
   const copyTimer = useRef<number | null>(null);
@@ -266,12 +269,30 @@ export default function App() {
     );
   };
 
+  const clearMusicTransition = () => {
+    musicTransitionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    musicTransitionTimersRef.current = [];
+  };
+
+  const scheduleMusicTransition = (callback: () => void, delay: number) => {
+    const timer = window.setTimeout(callback, delay);
+    musicTransitionTimersRef.current.push(timer);
+  };
+
   const toggleMusic = () => {
-    sendMusicCommand(playing ? "pauseVideo" : "playVideo");
-    setPlaying(!playing);
+    clearMusicTransition();
+    const nextPlaying = !playingRef.current;
+    sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
+    if (volumeRef.current > 0) sendMusicCommand("unMute");
+    else sendMusicCommand("mute");
+    sendMusicCommand(nextPlaying ? "playVideo" : "pauseVideo");
+    playingRef.current = nextPlaying;
+    setPlaying(nextPlaying);
   };
 
   const changeMusicVolume = (nextVolume: number) => {
+    clearMusicTransition();
+    volumeRef.current = nextVolume;
     setVolume(nextVolume);
     sendMusicCommand("setVolume", [Math.round(nextVolume * 100)]);
     if (nextVolume > 0) sendMusicCommand("unMute");
@@ -280,15 +301,45 @@ export default function App() {
 
   const onMusicPlayerLoad = () => {
     sendMusicCommand("addEventListener", ["onStateChange"]);
-    sendMusicCommand("setVolume", [Math.round(volume * 100)]);
+    sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
+    if (volumeRef.current > 0) sendMusicCommand("unMute");
     setMusicPlayerReady(true);
   };
 
   useEffect(() => {
     if (!musicPlayerReady || activeVideoRef.current === currentSong.videoId) return;
+    clearMusicTransition();
     activeVideoRef.current = currentSong.videoId;
-    sendMusicCommand(playing ? "loadVideoById" : "cueVideoById", [currentSong.videoId]);
-  }, [currentSong, musicPlayerReady, playing]);
+
+    if (!playingRef.current) {
+      sendMusicCommand("cueVideoById", [currentSong.videoId]);
+      return;
+    }
+
+    const steps = 12;
+    const fadeOut = (step: number) => {
+      sendMusicCommand("setVolume", [Math.round(volumeRef.current * (1 - step / steps) * 100)]);
+      if (step < steps) {
+        scheduleMusicTransition(() => fadeOut(step + 1), 50);
+        return;
+      }
+
+      sendMusicCommand("loadVideoById", [currentSong.videoId]);
+      const fadeIn = (fadeStep: number) => {
+        sendMusicCommand("setVolume", [Math.round(volumeRef.current * (fadeStep / steps) * 100)]);
+        if (fadeStep < steps) {
+          scheduleMusicTransition(() => fadeIn(fadeStep + 1), 65);
+        } else if (volumeRef.current > 0) {
+          sendMusicCommand("unMute");
+        }
+      };
+      scheduleMusicTransition(() => fadeIn(1), 180);
+    };
+
+    fadeOut(1);
+  }, [currentSong, musicPlayerReady]);
+
+  useEffect(() => () => clearMusicTransition(), []);
 
   useEffect(() => {
     const onPlayerMessage = (event: MessageEvent) => {
@@ -298,7 +349,9 @@ export default function App() {
         const message = JSON.parse(event.data) as { event?: string; info?: number; infoDelivery?: { playerState?: number } };
         const state = message.event === "infoDelivery" ? message.infoDelivery?.playerState : message.info;
         if ((message.event === "onStateChange" || message.event === "infoDelivery") && typeof state === "number") {
-          setPlaying(state === 1);
+          const isPlaying = state === 1 || state === 3;
+          playingRef.current = isPlaying;
+          setPlaying(isPlaying);
         }
       } catch {
         // Ignore non-JSON messages sent by the embedded player.
@@ -773,19 +826,19 @@ export default function App() {
             </Reveal>
             <Reveal className="music-bottom" delay={120}>
               <div className="music-description">
-                <p>Press play for <strong>“Fly Away” by TheFatRat featuring Anjulie</strong>. When you reach the love section, it switches to <strong>“Until I Found You” by Stephen Sanchez</strong>.</p>
-                <span>Two official music videos · the love song starts in the love section</span>
+                <p>The music tries to start as soon as the page opens. It begins with <strong>“Fly Away” by TheFatRat featuring Anjulie</strong>, then softly blends into <strong>“Until I Found You” by Stephen Sanchez</strong> when you reach the love section.</p>
+                <span>If autoplay is blocked by your browser, tap play · tracks fade between each other</span>
               </div>
               <button className={`music-main-button ${playing ? "is-playing" : ""}`} type="button" onClick={toggleMusic} aria-pressed={playing}>
                 <span className="music-button-icon"><Icon name={playing ? "pause" : "play"} size={28} /></span>
-                <span><small>{playing ? "NOW PLAYING" : "PRESS TO LISTEN"}</small><strong>{playing ? "Pause Fly Away" : "Play Fly Away"}</strong></span>
+                <span><small>{playing ? "NOW PLAYING" : "AUTOPLAY · TAP IF BLOCKED"}</small><strong>{playing ? `Pause ${currentSong.title}` : `Play ${currentSong.title}`}</strong></span>
               </button>
             </Reveal>
             <div className="music-embed">
               <iframe
                 ref={musicFrameRef}
                 title={`${currentSong.title} by ${currentSong.artist} official music video`}
-                src={`https://www.youtube-nocookie.com/embed/cMg8KaMdDYo?enablejsapi=1&playsinline=1&controls=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`}
+                src={`https://www.youtube-nocookie.com/embed/cMg8KaMdDYo?enablejsapi=1&playsinline=1&controls=1&rel=0&autoplay=1&origin=${encodeURIComponent(window.location.origin)}`}
                 onLoad={onMusicPlayerLoad}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 referrerPolicy="strict-origin-when-cross-origin"
