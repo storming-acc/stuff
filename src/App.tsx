@@ -375,15 +375,6 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [musicPlayerReady, playing]);
 
-  useEffect(() => {
-    if (!gateVisible) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [gateVisible]);
-
   useEffect(() => () => {
     clearMusicTransition();
     if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
@@ -520,16 +511,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = menuOpen || gateVisible ? "hidden" : "";
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, gateVisible]);
 
   useEffect(() => () => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -578,6 +570,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <div className="page-content" inert={gateVisible}>
       <a className="skip-link" href="#overview">Skip to profile</a>
 
       <header className={`site-header ${scrolled ? "is-scrolled" : ""} ${loveActive ? "on-love" : ""}`}>
@@ -1038,6 +1031,7 @@ export default function App() {
 
       <div className={`toast ${toast ? "is-visible" : ""}`} role="status" aria-live="polite">
         <span className="toast-icon"><Icon name="check" size={15} /></span>{toast}
+      </div>
       </div>
     </div>
   );
