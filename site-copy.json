@@ -1,12 +1,19 @@
 {
   "_editing_notes": [
-    "Edit text values only. Keep the keys and placeholders such as {handle} unchanged, then send the file back."
+    "Edit text values only. Keep keys and placeholders such as {handle} unchanged; then send the updated file back. This editor preview has no audio."
   ],
   "site_text": {
     "meta": {
       "title": "storm_tuff’s corner",
-      "description": "A little page about me, my Discord, and my favorite person.",
-      "socialDescription": "My Discord, a few things about me, and my favorite person."
+      "description": "A little page about me, my Discord, some songs, and my favorite person.",
+      "socialDescription": "My Discord, a few things about me, some songs I like, and my favorite person."
+    },
+    "gate": {
+      "ariaLabel": "Start the music and enter the page",
+      "kicker": "HEY, YOU",
+      "title": "Come fly away.",
+      "song": "TheFatRat · Fly Away",
+      "button": "Let’s go"
     },
     "navigation": {
       "ariaLabel": "Main menu",
@@ -18,15 +25,18 @@
       "tagline": "My little corner of the internet.",
       "links": [
         "About me",
+        "ID stuff",
+        "My pfp",
+        "Tunes",
         "My person",
-        "Find me"
+        "Links"
       ]
     },
     "hero": {
       "eyebrow": "Hey, I’m",
       "pfpNote": "yep, that’s me",
       "handle": "{handle}",
-      "intro": "I’m storm_tuff. This is my page—here’s my Discord and my favorite person.",
+      "intro": "I’m storm_tuff. Here’s my Discord, a little about me, and my favorite person.",
       "profileButton": "Find me on Discord",
       "copyButton": "Copy username",
       "copiedButton": "Copied!",
@@ -59,8 +69,75 @@
       "copyIdAria": "Copy my Discord ID"
     },
     "portrait": {
-      "ariaLabel": "A photo of me",
-      "caption": "one of my favorite pics"
+      "ariaLabel": "Profile photo"
+    },
+    "details": {
+      "section": "The ID details",
+      "heading": "A bit about",
+      "emphasis": "my Discord ID.",
+      "intro": "Discord IDs include the date the account was created. Here’s how mine breaks down.",
+      "handle": "Username",
+      "discordId": "Discord ID",
+      "joined": "Joined",
+      "exactTime": "Exact time",
+      "age": "On Discord since",
+      "note": "This date comes from my Discord ID. The age updates using your device’s clock.",
+      "decoderTitle": "THE ID, DECODED",
+      "timestamp": "Timestamp",
+      "timestampBits": "42 bits",
+      "worker": "Worker",
+      "process": "Process",
+      "increment": "Increment",
+      "dateToggle": "How does the date come from the ID?",
+      "explanation": "The first 42 bits store a timestamp. Shift the ID right by 22 bits and add Discord’s epoch to get the account creation time.",
+      "disclaimer": "The remaining bits are Discord’s internal data, not personal details.",
+      "copyHandleAria": "Copy my handle from the details",
+      "copyIdAria": "Copy my Discord ID from the details",
+      "bitBarAria": "64-bit ID structure: 42 bits timestamp, 5 bits worker, 5 bits process, 12 bits increment"
+    },
+    "avatar": {
+      "section": "My pfp",
+      "heading": "Mess with my",
+      "emphasis": "profile pic.",
+      "intro": "Try different crops, shapes, and backgrounds. It’s only a preview; my actual profile picture won’t change.",
+      "preview": "JUST A PREVIEW",
+      "shape": "Shape",
+      "shapeNames": {
+        "circle": "circle",
+        "rounded": "rounded",
+        "square": "square"
+      },
+      "background": "Background",
+      "zoom": "Zoom",
+      "reset": "Reset it",
+      "copyPfp": "Copy my profile picture link",
+      "openPfp": "Open my profile picture",
+      "ariaZoom": "Profile picture zoom",
+      "ariaBackdrop": "{color} background",
+      "colorNames": {
+        "lime": "lime",
+        "paper": "paper",
+        "ink": "ink",
+        "coral": "coral"
+      },
+      "zoomValue": "{zoom}% ZOOM",
+      "zoomMin": "100",
+      "zoomMax": "160"
+    },
+    "music": {
+      "section": "My tunes",
+      "heading": "Songs I",
+      "emphasis": "keep playing",
+      "ending": "a lot.",
+      "play": "Play {title}",
+      "pause": "Pause {title}",
+      "playing": "PLAYING",
+      "ready": "READY TO PLAY",
+      "flyTitle": "Fly Away",
+      "flyArtist": "TheFatRat feat. Anjulie",
+      "loveTitle": "Until I Found You",
+      "loveArtist": "Stephen Sanchez",
+      "iframeTitle": "{title} by {artist} official music video"
     },
     "love": {
       "section": "My favorite person",
@@ -70,16 +147,21 @@
       "portraitCaption": "my favorite guy",
       "detailsLabel": "MY PERSON",
       "detailsIntro": "I made him a little spot here because I love him. Simple as that.",
-      "handle": "Username",
+      "handle": "Handle",
       "discordId": "Discord ID",
       "joined": "Joined",
-      "age": "On Discord since",
+      "age": "Been here",
       "copyIdAria": "Copy {username}'s Discord ID",
       "profileButton": "His Discord profile",
       "serverButton": "Visit his server",
       "serverLabel": "HIS SERVER",
       "serverTitle": "Come say hi",
-      "joinButton": "Join the server"
+      "joinButton": "Join the server",
+      "songStatus": "{title} · {artist}",
+      "playing": "Playing",
+      "paused": "Paused",
+      "pauseButton": "Pause",
+      "playButton": "Play"
     },
     "connect": {
       "section": "Find me",
@@ -101,6 +183,12 @@
       "note": "around since {year}",
       "backToTop": "Back to top"
     },
+    "player": {
+      "ariaLabel": "Music player",
+      "paused": "Press play when you're ready",
+      "volume": "VOL",
+      "volumeAria": "Music volume"
+    },
     "feedback": {
       "copiedShort": "Copied",
       "copied": "Copied {label}!",
@@ -110,15 +198,15 @@
     "accessibility": {
       "skip": "Skip to the page",
       "brand": "{handle}, back to top",
-      "copyHandle": "Copy my username",
+      "copyHandle": "Copy my handle",
       "copyId": "Copy Discord ID",
+      "copyPfp": "Copy my pfp link",
       "copyServer": "Copy server invite",
       "copyProfileInfo": "My Discord info",
       "handleLabel": "Username",
       "discordIdLabel": "Discord ID",
       "serverInviteLabel": "Server invite",
-      "avatarAlt": "{username}’s profile picture",
-      "avatarFallback": "{initials} profile picture placeholder"
+      "avatarFallback": "{initials} monogram"
     }
   }
 }
