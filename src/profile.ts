@@ -1,3 +1,5 @@
+import { SITE_TEXT } from "./siteText";
+
 export const USER = {
   username: "storm_tuff",
   id: "1078809378460811264",
@@ -78,9 +80,9 @@ export function formatAge(from: Date, now = new Date()) {
 }
 
 export const profileSummary = [
-  `Handle: @${USER.username}`,
-  `Discord ID: ${USER.id}`,
-  `My profile: ${PROFILE_URL}`,
-  `Joined Discord: ${createdLong}`,
-  `Pfp: ${USER.avatar}`,
+  SITE_TEXT.connect.summaryHandle.replace("{handle}", USER.username),
+  SITE_TEXT.connect.summaryId.replace("{id}", USER.id),
+  SITE_TEXT.connect.summaryProfile.replace("{url}", PROFILE_URL),
+  SITE_TEXT.connect.summaryJoined.replace("{date}", createdLong),
+  SITE_TEXT.connect.summaryPfp.replace("{url}", USER.avatar),
 ].join("\n");
