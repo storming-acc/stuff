@@ -13,7 +13,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
   server: {
     host: "0.0.0.0",
-    allowedHosts: [".e2b.app"],
+    allowedHosts: [".e2b.app", ".wispbyte.app"],
   },
   resolve: {
     alias: {
