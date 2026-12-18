@@ -20,6 +20,7 @@ import {
   profileSummary,
 } from "./profile";
 import { SITE_TEXT } from "./siteText";
+import favoriteCatPhoto from "./assets/favorite-cat.jpg";
 
 const FLY_AWAY = {
   videoId: "cMg8KaMdDYo",
@@ -40,13 +41,10 @@ type IconName =
   | "close"
   | "copy"
   | "download"
-  | "link"
   | "menu"
-  | "reset"
   | "heart"
   | "play"
-  | "pause"
-  | "music";
+  | "pause";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, ReactNode> = {
@@ -56,13 +54,10 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     close: <><path d="m6 6 12 12" /><path d="m18 6-12 12" /></>,
     copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
     download: <><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>,
-    link: <><path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" /><path d="M14 11a5 5 0 0 0-7.1-.1l-2 2A5 5 0 0 0 12 20l1.1-1.1" /></>,
     menu: <><path d="M4 8h16" /><path d="M4 16h16" /></>,
-    reset: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></>,
     heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />,
     play: <path d="m8 5 11 7-11 7Z" />,
     pause: <><path d="M9 5v14" /><path d="M15 5v14" /></>,
-    music: <><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>,
   };
 
   return (
@@ -715,13 +710,7 @@ export default function App() {
                   <div className="favorite-animal">
                     <span>{SITE_TEXT.overview.favoriteAnimalLabel}</span>
                     <div className="favorite-animal-value">
-                      <svg className="cat-doodle" viewBox="0 0 100 86" aria-hidden="true">
-                        <path className="cat-head" d="M18 34 12 9l24 14c9-4 19-4 28 0L88 9l-6 26c4 6 6 12 6 19 0 19-17 29-38 29S12 73 12 54c0-8 2-14 6-20Z" />
-                        <circle className="cat-eye" cx="35" cy="49" r="3" /><circle className="cat-eye" cx="65" cy="49" r="3" />
-                        <path className="cat-nose" d="m46 58 4 3 4-3Z" />
-                        <path className="cat-mouth" d="M50 61v4m0 0c-4 5-8 5-11 2m11-2c4 5 8 5 11 2" />
-                        <path className="cat-whiskers" d="M29 59 7 54m22 10L8 68m63-9 22-5m-22 11 21 3" />
-                      </svg>
+                      <img className="cat-doodle" src={favoriteCatPhoto} alt="" loading="lazy" />
                       <strong>{SITE_TEXT.overview.favoriteAnimal}</strong>
                     </div>
                   </div>
