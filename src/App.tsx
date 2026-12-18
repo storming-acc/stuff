@@ -220,12 +220,12 @@ function CopyButton({
 }
 
 const navItems = [
-  { id: "overview", label: "Overview" },
-  { id: "details", label: "Details" },
-  { id: "avatar", label: "Avatar" },
-  { id: "music", label: "Music" },
+  { id: "overview", label: "The basics" },
+  { id: "details", label: "Nerdy bit" },
+  { id: "avatar", label: "Pfp" },
+  { id: "music", label: "Tunes" },
   { id: "love", label: "My person" },
-  { id: "connect", label: "Save" },
+  { id: "connect", label: "Links" },
 ];
 
 const floatingHearts = Array.from({ length: 20 }, (_, index) => ({
@@ -440,11 +440,11 @@ export default function App() {
 
     if (success) {
       setCopied(key);
-      notify(`${label} copied to clipboard`);
+      notify(`${label} copied, nice!`);
       if (copyTimer.current) window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopied(null), 1800);
     } else {
-      notify("Copy was blocked by your browser");
+      notify("Copy didn't work—your browser blocked it, sorry!");
     }
   };
 
@@ -536,7 +536,7 @@ export default function App() {
       "NICKNAME:storm_tuff",
       `URL:${PROFILE_URL}`,
       `PHOTO;VALUE=URI:${USER.avatar}`,
-      `NOTE:Discord user ID: ${USER.id}. Account created: ${createdLong}.`,
+      `NOTE:Discord ID: ${USER.id}. Joined Discord: ${createdLong}.`,
       "END:VCARD",
     ].join("\r\n");
     const url = URL.createObjectURL(new Blob([vcard], { type: "text/vcard;charset=utf-8" }));
@@ -547,7 +547,7 @@ export default function App() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify("Contact card downloaded");
+    notify("Contact card saved. You're all set!");
   };
 
   const resetPreview = () => {
@@ -561,11 +561,11 @@ export default function App() {
       {gateVisible && (
         <div className={`music-gate ${gateLeaving ? "is-leaving" : ""}`} role="dialog" aria-modal="true" aria-label="Start the music and enter the page">
           <div className="music-gate-content">
-            <span className="music-gate-kicker">A LITTLE SONG FOR YOU</span>
+            <span className="music-gate-kicker">PSSST, YOU</span>
             <h1>Come fly away.</h1>
             <p>TheFatRat · Fly Away</p>
             <button type="button" onClick={enterSite} autoFocus>
-              <Icon name="play" size={18} /> Enter &amp; play
+              <Icon name="play" size={18} /> Let's go
             </button>
           </div>
         </div>
@@ -588,8 +588,8 @@ export default function App() {
             ))}
           </nav>
           <div className="nav-actions">
-            <button className="nav-copy" type="button" onClick={() => copyText("nav", USER.username, "Username")}>
-              <span>{copied === "nav" ? "Copied" : "Copy username"}</span>
+            <button className="nav-copy" type="button" onClick={() => copyText("nav", USER.username, "Handle")}>
+              <span>{copied === "nav" ? "Copied, nice" : "Copy my handle"}</span>
               <Icon name={copied === "nav" ? "check" : "copy"} size={15} />
             </button>
             <button
@@ -619,7 +619,7 @@ export default function App() {
             </a>
           ))}
         </nav>
-        <p>One username. All the essentials.</p>
+        <p>Everything about me, all in one spot.</p>
       </div>
 
       <main>
@@ -631,7 +631,7 @@ export default function App() {
           <div className="hero-inner">
             <div className="hero-eyebrow hero-enter" style={{ "--enter-delay": "80ms" } as CSSProperties}>
               <span className="status-dot" />
-              A little about me
+              Just me, tbh
             </div>
 
             <div className="hero-portrait hero-enter" style={{ "--enter-delay": "240ms" } as CSSProperties}>
@@ -647,23 +647,23 @@ export default function App() {
 
             <div className="hero-bottom hero-enter" style={{ "--enter-delay": "420ms" } as CSSProperties}>
               <p className="hero-intro">
-                A small corner of the internet for my username, profile picture, and account details—all in one place.
+                Just my handle, my pfp, and a few details. That's it.
               </p>
               <div className="hero-buttons">
                 <a className="button button-dark" href={PROFILE_URL} target="_blank" rel="noreferrer">
-                  View profile <Icon name="arrow" />
+                  Check my profile <Icon name="arrow" />
                 </a>
-                <button className="button button-light" type="button" onClick={() => copyText("hero", USER.username, "Username")}>
-                  {copied === "hero" ? "Username copied" : "Copy username"}
+                <button className="button button-light" type="button" onClick={() => copyText("hero", USER.username, "Handle")}>
+                  {copied === "hero" ? "Handle copied" : "Copy my handle"}
                   <Icon name={copied === "hero" ? "check" : "copy"} />
                 </button>
               </div>
             </div>
 
             <div className="hero-meta hero-enter" style={{ "--enter-delay": "520ms" } as CSSProperties}>
-              <div><span>User ID</span><strong>{USER.id}</strong></div>
-              <div><span>Established</span><strong>{createdShort}</strong></div>
-              <a href="#overview" className="scroll-cue">Scroll to explore <Icon name="arrowDown" size={17} /></a>
+              <div><span>Discord ID</span><strong>{USER.id}</strong></div>
+              <div><span>Joined</span><strong>{createdShort}</strong></div>
+              <a href="#overview" className="scroll-cue">Scroll a bit <Icon name="arrowDown" size={17} /></a>
             </div>
           </div>
         </section>
@@ -673,9 +673,9 @@ export default function App() {
             {[0, 1].map((group) => (
               <div className="ticker-group" key={group}>
                 <span>STORM_TUFF</span><i />
-                <span>A LITTLE CORNER OF THE INTERNET</span><i />
+                <span>MY LITTLE CORNER OF THE INTERNET</span><i />
                 <span>HERE SINCE {account.created.getFullYear()}</span><i />
-                <span>JUST ME</span><i />
+                <span>GOOD VIBES ONLY</span><i />
               </div>
             ))}
           </div>
@@ -684,66 +684,66 @@ export default function App() {
         <section className="section overview-section" id="overview" aria-labelledby="overview-title">
           <div className="container">
             <Reveal className="section-heading">
-              <div className="section-index"><span>01</span> Overview</div>
+              <div className="section-index"><span>01</span> The basics, fr</div>
               <div>
-                <h2 id="overview-title">Just the <em>essentials.</em></h2>
-                <p>No clutter, no invented biography. Only the public details supplied for this profile, presented clearly.</p>
+                <h2 id="overview-title">The basics,<br /><em>real quick.</em></h2>
+                <p>Just the public stuff. No made-up lore, promise.</p>
               </div>
             </Reveal>
 
             <div className="profile-grid">
               <Reveal className="profile-card username-card" delay={0}>
-                <div className="card-top"><span>Username</span><span>01 / 04</span></div>
+                <div className="card-top"><span>My handle</span><span>01 / 04</span></div>
                 <strong className="username-display">storm_tuff</strong>
                 <div className="card-footer">
-                  <span>Also my unique handle</span>
-                  <button className="round-button" type="button" aria-label="Copy username" onClick={() => copyText("card-name", USER.username, "Username")}>
+                  <span>Yep, that's me</span>
+                  <button className="round-button" type="button" aria-label="Copy my handle" onClick={() => copyText("card-name", USER.username, "Handle")}>
                     <Icon name={copied === "card-name" ? "check" : "copy"} />
                   </button>
                 </div>
               </Reveal>
 
               <Reveal className="profile-card id-card" delay={90}>
-                <div className="card-top"><span>Unique user ID</span><span>02 / 04</span></div>
+                <div className="card-top"><span>My Discord ID</span><span>02 / 04</span></div>
                 <strong className="id-display">{USER.id}</strong>
                 <div className="card-footer">
-                  <span>19 digits · permanent identifier</span>
-                  <button className="round-button" type="button" aria-label="Copy user ID" onClick={() => copyText("card-id", USER.id, "User ID")}>
+                  <span>19 digits · locked in for good</span>
+                  <button className="round-button" type="button" aria-label="Copy Discord ID" onClick={() => copyText("card-id", USER.id, "Discord ID")}>
                     <Icon name={copied === "card-id" ? "check" : "copy"} />
                   </button>
                 </div>
               </Reveal>
 
               <Reveal className="profile-card created-card" delay={140}>
-                <div className="card-top"><span>Account created</span><span>03 / 04</span></div>
+                <div className="card-top"><span>Joined Discord</span><span>03 / 04</span></div>
                 <div className="created-date">
                   <strong>{account.created.getDate()}</strong>
                   <span>{account.created.toLocaleDateString("en-US", { month: "short" })}<br />{account.created.getFullYear()}</span>
                 </div>
-                <p>{formatAge(account.created)} old</p>
+                <p>Been here {formatAge(account.created)}</p>
               </Reveal>
 
               <Reveal className="profile-card link-card" delay={200}>
-                <div className="card-top"><span>Direct profile link</span><span>04 / 04</span></div>
+                <div className="card-top"><span>My profile</span><span>04 / 04</span></div>
                 <div>
-                  <span className="link-card-label">Find me at</span>
+                  <span className="link-card-label">I'm over here</span>
                   <strong>discord.com<br />/users/…{USER.id.slice(-4)}</strong>
                 </div>
                 <a href={PROFILE_URL} target="_blank" rel="noreferrer" className="card-link">
-                  Open full profile <Icon name="arrow" />
+                  Check my profile <Icon name="arrow" />
                 </a>
               </Reveal>
             </div>
           </div>
         </section>
 
-        <section className="visual-scene" ref={sceneRef} aria-label="Avatar feature">
+        <section className="visual-scene" ref={sceneRef} aria-label="One of my favorite photos">
           <div className="scene-sticky">
             <div className="scene-frame">
               <Avatar className="scene-avatar" />
               <div className="scene-shade" />
             </div>
-            <div className="scene-caption">one of my favorite photos</div>
+            <div className="scene-caption">one of my fav pics</div>
             <div className="scene-title" aria-hidden="true">storm_tuff</div>
             <div className="scene-corner">@{USER.username}</div>
           </div>
@@ -752,42 +752,42 @@ export default function App() {
         <section className="section details-section" id="details" aria-labelledby="details-title">
           <div className="container">
             <Reveal className="section-heading details-heading">
-              <div className="section-index"><span>02</span> The details</div>
+              <div className="section-index"><span>02</span> The nerdy bit</div>
               <div>
-                <h2 id="details-title">The ID tells<br />a <em>story.</em></h2>
-                <p>A Discord ID is more than a random number. Its timestamp reveals exactly when the account was created.</p>
+                <h2 id="details-title">That ID has<br /><em>a story.</em></h2>
+                <p>That long number isn't random. Discord sneaks the account's creation time into it. Kinda neat, right?</p>
               </div>
             </Reveal>
 
             <div className="details-layout">
               <Reveal className="detail-ledger">
                 <div className="ledger-row">
-                  <span>Username</span>
-                  <strong>{USER.username}</strong>
-                  <button type="button" aria-label="Copy username from details" onClick={() => copyText("ledger-name", USER.username, "Username")}><Icon name={copied === "ledger-name" ? "check" : "copy"} /></button>
+                  <span>Handle</span>
+                  <strong>@{USER.username}</strong>
+                  <button type="button" aria-label="Copy my handle from the details" onClick={() => copyText("ledger-name", USER.username, "Handle")}><Icon name={copied === "ledger-name" ? "check" : "copy"} /></button>
                 </div>
                 <div className="ledger-row">
-                  <span>User ID</span>
+                  <span>Discord ID</span>
                   <strong className="mono">{USER.id}</strong>
-                  <button type="button" aria-label="Copy user ID from details" onClick={() => copyText("ledger-id", USER.id, "User ID")}><Icon name={copied === "ledger-id" ? "check" : "copy"} /></button>
+                  <button type="button" aria-label="Copy my Discord ID from the details" onClick={() => copyText("ledger-id", USER.id, "Discord ID")}><Icon name={copied === "ledger-id" ? "check" : "copy"} /></button>
                 </div>
                 <div className="ledger-row">
-                  <span>Created</span>
+                  <span>Joined</span>
                   <strong>{createdLong}</strong>
                 </div>
                 <div className="ledger-row">
-                  <span>Exact timestamp</span>
+                  <span>Exact time</span>
                   <strong className="mono small-value">{account.created.toISOString()}</strong>
                 </div>
                 <div className="ledger-row">
-                  <span>Account age</span>
+                  <span>Been here</span>
                   <strong>{formatAge(account.created)}</strong>
                 </div>
-                <div className="ledger-note">Dates are decoded from the ID. Age is calculated against today's date in your browser.</div>
+                <div className="ledger-note">Decoded straight from the ID. Your device's date keeps the age up to date.</div>
               </Reveal>
 
               <Reveal className="decoder-card" delay={120}>
-                <div className="decoder-top"><span>SNOWFLAKE / DECODED</span><span className="decoder-light" /></div>
+                <div className="decoder-top"><span>THE ID, DECODED</span><span className="decoder-light" /></div>
                 <div className="decoder-number">{USER.id}</div>
                 <div className="bit-bar" aria-label="64-bit ID structure: 42 bits timestamp, 5 bits worker, 5 bits process, 12 bits increment">
                   <span className="bits-timestamp" /><span className="bits-worker" /><span className="bits-process" /><span className="bits-increment" />
@@ -799,14 +799,14 @@ export default function App() {
                   <div><i className="legend-increment" /><span>Increment</span><strong>{account.increment}</strong></div>
                 </div>
                 <button className="decoder-toggle" type="button" aria-expanded={decoderOpen} onClick={() => setDecoderOpen((open) => !open)}>
-                  How is the date calculated?
+                  Wait, how'd you get the date?
                   <span className={decoderOpen ? "rotated" : ""}>+</span>
                 </button>
                 <div className={`decoder-answer ${decoderOpen ? "is-open" : ""}`}>
                   <div>
-                    <p>The first 42 bits store milliseconds since Discord's epoch. Shift the ID right by 22 bits, add <code>1420070400000</code>, and the result is the creation timestamp.</p>
+                    <p>The first 42 bits hold a timestamp. Shift the ID right by 22 bits, add Discord's epoch, and boom—you've got the account's creation time.</p>
                     <code className="formula">(ID ÷ 2²²) + epoch = {account.created.toISOString()}</code>
-                    <p className="decoder-disclaimer">Worker and process numbers are technical ID components, not personal details.</p>
+                    <p className="decoder-disclaimer">The other bits are just Discord's behind-the-scenes stuff—not personal info.</p>
                   </div>
                 </div>
               </Reveal>
@@ -817,16 +817,16 @@ export default function App() {
         <section className="section avatar-section" id="avatar" aria-labelledby="avatar-title">
           <div className="container">
             <Reveal className="section-heading">
-              <div className="section-index"><span>03</span> Avatar studio</div>
+              <div className="section-index"><span>03</span> Pfp lab</div>
               <div>
-                <h2 id="avatar-title">A different<br /><em>point of view.</em></h2>
-                <p>Try a crop, shape, and backdrop. These controls only change this preview; your original avatar stays untouched.</p>
+                <h2 id="avatar-title">Try a new<br /><em>look.</em></h2>
+                <p>Mess with the crop, shape, and background. It's just a preview—your real pfp stays the same.</p>
               </div>
             </Reveal>
 
             <div className="studio-layout">
               <Reveal className={`avatar-preview backdrop-${backdrop}`}>
-                <div className="preview-coordinate top-left">PREVIEW / LIVE</div>
+                <div className="preview-coordinate top-left">JUST A PREVIEW</div>
                 <div className="preview-coordinate bottom-right">{zoom}% ZOOM</div>
                 <div className={`preview-mask shape-${shape}`}>
                   <Avatar className="studio-avatar" style={{ transform: `scale(${zoom / 100})` }} />
@@ -846,7 +846,7 @@ export default function App() {
                 </div>
 
                 <div className="control-group">
-                  <div className="control-label"><span>02</span><strong>Backdrop</strong></div>
+                  <div className="control-label"><span>02</span><strong>Background</strong></div>
                   <div className="swatches">
                     {(["lime", "paper", "ink", "coral"] as const).map((color) => (
                       <button key={color} type="button" className={`swatch swatch-${color} ${backdrop === color ? "selected" : ""}`} aria-label={`${color} backdrop`} aria-pressed={backdrop === color} onClick={() => setBackdrop(color)}>
@@ -863,12 +863,12 @@ export default function App() {
                 </div>
 
                 <button className="reset-button" type="button" onClick={resetPreview} disabled={shape === "circle" && backdrop === "lime" && zoom === 100}>
-                  <Icon name="reset" size={16} /> Reset preview
+                  <Icon name="reset" size={16} /> Reset it
                 </button>
 
                 <div className="studio-actions">
-                  <CopyButton label="Copy avatar URL" copied={copied === "avatar-url"} onClick={() => copyText("avatar-url", USER.avatar, "Avatar URL")} />
-                  <a className="text-link" href={USER.avatar} target="_blank" rel="noreferrer">Open original <Icon name="arrow" size={16} /></a>
+                  <CopyButton label="Copy my pfp link" copied={copied === "avatar-url"} onClick={() => copyText("avatar-url", USER.avatar, "Pfp link")} />
+                  <a className="text-link" href={USER.avatar} target="_blank" rel="noreferrer">Open my pfp <Icon name="arrow" size={16} /></a>
                 </div>
               </Reveal>
             </div>
@@ -883,7 +883,7 @@ export default function App() {
           </svg>
           <div className="container music-inner">
             <Reveal>
-              <div className="section-index music-index"><span>04</span> Featured song</div>
+              <div className="section-index music-index"><span>04</span> The tunes</div>
               <h2 id="music-title">Come and<br /><em>fly away</em><br />with me.</h2>
             </Reveal>
             <Reveal className="music-bottom" delay={120}>
@@ -928,9 +928,9 @@ export default function App() {
           <div className="love-glow" aria-hidden="true" />
           <div className="container love-inner">
             <Reveal className="love-heading">
-              <div className="section-index love-index"><span>05</span> A little more personal</div>
-              <h2 id="love-title">The person<br /><em>I love.</em></h2>
-              <p>Come and fly away with me.</p>
+              <div className="section-index love-index"><span>05</span> The mushy bit</div>
+              <h2 id="love-title">My favorite<br /><em>human.</em></h2>
+              <p>My favorite person, always.</p>
             </Reveal>
 
             <div className="love-profile">
@@ -943,37 +943,37 @@ export default function App() {
                   initials="MX"
                 />
                 <span className="love-heart-badge"><Icon name="heart" size={28} /></span>
-                <span className="love-portrait-caption">MY PERSON / ALWAYS</span>
+                <span className="love-portrait-caption">that's my person</span>
               </Reveal>
 
               <Reveal className="love-details" delay={120}>
-                <span className="love-details-label">THE ONE WHO HAS MY HEART</span>
+                <span className="love-details-label">MY FAVORITE HUMAN</span>
                 <h3>{LOVED_USER.username}</h3>
-                <p className="love-intro">My favorite person, with a place here that is entirely his.</p>
+                <p className="love-intro">Had to make my favorite human a little corner here.</p>
 
                 <div className="love-facts">
-                  <div><span>Username</span><strong>{LOVED_USER.username}</strong></div>
+                  <div><span>Handle</span><strong>@{LOVED_USER.username}</strong></div>
                   <div>
-                    <span>User ID</span><strong className="mono">{LOVED_USER.id}</strong>
-                    <button type="button" aria-label="Copy monodistx10's user ID" onClick={() => copyText("loved-id", LOVED_USER.id, "monodistx10's user ID")}><Icon name={copied === "loved-id" ? "check" : "copy"} size={16} /></button>
+                    <span>Discord ID</span><strong className="mono">{LOVED_USER.id}</strong>
+                    <button type="button" aria-label="Copy monodistx10's Discord ID" onClick={() => copyText("loved-id", LOVED_USER.id, "monodistx10's Discord ID")}><Icon name={copied === "loved-id" ? "check" : "copy"} size={16} /></button>
                   </div>
-                  <div><span>Account created</span><strong>{lovedCreatedLong}</strong></div>
-                  <div><span>Account age</span><strong>{formatAge(lovedAccount.created)}</strong></div>
+                  <div><span>Joined</span><strong>{lovedCreatedLong}</strong></div>
+                  <div><span>Been here</span><strong>{formatAge(lovedAccount.created)}</strong></div>
                 </div>
 
                 <div className="love-actions">
-                  <a className="button love-button-primary" href={LOVED_PROFILE_URL} target="_blank" rel="noreferrer">Open his profile <Icon name="arrow" /></a>
-                  <a className="button love-button-secondary" href={SERVER_INVITE} target="_blank" rel="noreferrer">Join his server <Icon name="arrow" /></a>
+                  <a className="button love-button-primary" href={LOVED_PROFILE_URL} target="_blank" rel="noreferrer">Check his profile <Icon name="arrow" /></a>
+                  <a className="button love-button-secondary" href={SERVER_INVITE} target="_blank" rel="noreferrer">Pull up to his server <Icon name="arrow" /></a>
                 </div>
               </Reveal>
             </div>
 
             <Reveal className="server-invite-card">
               <div className="server-icon"><Icon name="heart" size={28} /></div>
-              <div><span>HIS SERVER</span><strong>Come hang out on his server</strong><small>discord.gg/7REzYdJ35h</small></div>
+              <div><span>HIS SERVER</span><strong>Come hang in his server</strong><small>discord.gg/7REzYdJ35h</small></div>
               <div className="server-card-actions">
                 <button type="button" aria-label="Copy server invite" onClick={() => copyText("server", SERVER_INVITE, "Server invite")}><Icon name={copied === "server" ? "check" : "copy"} /></button>
-                <a href={SERVER_INVITE} target="_blank" rel="noreferrer">Join server <Icon name="arrow" /></a>
+                <a href={SERVER_INVITE} target="_blank" rel="noreferrer">Join us <Icon name="arrow" /></a>
               </div>
             </Reveal>
 
@@ -989,16 +989,16 @@ export default function App() {
           <div className="connect-ring" aria-hidden="true" />
           <div className="container connect-inner">
             <Reveal>
-              <div className="section-index light-index"><span>06</span> Keep in touch</div>
-              <h2 id="connect-title">Keep the details<br /><em>handy.</em></h2>
-              <p>Save a contact card with my username and profile link, or copy everything as plain text. No email or phone details are added.</p>
+              <div className="section-index light-index"><span>06</span> Stay in the loop</div>
+              <h2 id="connect-title">Keep my links<br /><em>close.</em></h2>
+              <p>Grab my contact card or copy the basics. No phone or email, promise.</p>
             </Reveal>
             <Reveal className="connect-actions" delay={120}>
-              <button className="button button-lime" type="button" onClick={saveContact}>Save contact card <Icon name="download" /></button>
-              <button className="button button-outline" type="button" onClick={() => copyText("summary", profileSummary, "Profile summary")}>
-                {copied === "summary" ? "Summary copied" : "Copy profile summary"} <Icon name={copied === "summary" ? "check" : "copy"} />
+              <button className="button button-lime" type="button" onClick={saveContact}>Save my contact <Icon name="download" /></button>
+              <button className="button button-outline" type="button" onClick={() => copyText("summary", profileSummary, "My profile info")}>
+                {copied === "summary" ? "Copied, nice" : "Copy the basics"} <Icon name={copied === "summary" ? "check" : "copy"} />
               </button>
-              <a className="connect-profile-link" href={PROFILE_URL} target="_blank" rel="noreferrer">Or open my Discord profile <Icon name="arrow" size={17} /></a>
+              <a className="connect-profile-link" href={PROFILE_URL} target="_blank" rel="noreferrer">Or check me out on Discord <Icon name="arrow" size={17} /></a>
             </Reveal>
           </div>
         </section>
@@ -1007,8 +1007,8 @@ export default function App() {
       <footer className="site-footer">
         <div className="container footer-inner">
           <a href="#home" className="footer-brand">storm_tuff<span>↗</span></a>
-          <p>Personal profile · Est. {account.created.getFullYear()}</p>
-          <a href="#home" className="back-top">Back to top <span>↑</span></a>
+          <p>just vibing since {account.created.getFullYear()}</p>
+          <a href="#home" className="back-top">Back up <span>↑</span></a>
         </div>
       </footer>
 
@@ -1018,7 +1018,7 @@ export default function App() {
         </button>
         <div className="dock-track">
           <span>{currentSong.artist.toUpperCase()} · {currentSong.title.toUpperCase()}</span>
-          <strong>{playing ? currentSong.title : "Music is paused"}</strong>
+          <strong>{playing ? currentSong.title : "Press play when you're ready"}</strong>
         </div>
         <div className="dock-equalizer" aria-hidden="true"><i /><i /><i /><i /></div>
         <label className="dock-volume">

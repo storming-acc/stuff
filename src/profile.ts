@@ -78,9 +78,9 @@ export function formatAge(from: Date, now = new Date()) {
 }
 
 export const profileSummary = [
-  `Username: ${USER.username}`,
-  `User ID: ${USER.id}`,
-  `Profile: ${PROFILE_URL}`,
-  `Account created: ${createdLong}`,
-  `Avatar: ${USER.avatar}`,
+  `Handle: @${USER.username}`,
+  `Discord ID: ${USER.id}`,
+  `My profile: ${PROFILE_URL}`,
+  `Joined Discord: ${createdLong}`,
+  `Pfp: ${USER.avatar}`,
 ].join("\n");
