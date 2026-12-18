@@ -712,7 +712,20 @@ export default function App() {
                 <div className="card-top"><span>{SITE_TEXT.overview.favoritesLabel}</span><span>♡</span></div>
                 <div className="favorites-list">
                   <div><span>{SITE_TEXT.overview.favoriteColorLabel}</span><strong className="favorite-blue">{SITE_TEXT.overview.favoriteColor}</strong></div>
-                  <div><span>{SITE_TEXT.overview.favoriteAnimalLabel}</span><strong><span aria-hidden="true">🐈 </span>{SITE_TEXT.overview.favoriteAnimal}</strong></div>
+                  <div className="favorite-animal">
+                    <span>{SITE_TEXT.overview.favoriteAnimalLabel}</span>
+                    <div className="favorite-animal-value">
+                      <svg className="cat-doodle" viewBox="0 0 100 86" aria-hidden="true">
+                        <path className="cat-head" d="M18 34 12 9l24 14c9-4 19-4 28 0L88 9l-6 26c4 6 6 12 6 19 0 19-17 29-38 29S12 73 12 54c0-8 2-14 6-20Z" />
+                        <circle className="cat-eye" cx="35" cy="49" r="3" /><circle className="cat-eye" cx="65" cy="49" r="3" />
+                        <path className="cat-nose" d="m46 58 4 3 4-3Z" />
+                        <path className="cat-mouth" d="M50 61v4m0 0c-4 5-8 5-11 2m11-2c4 5 8 5 11 2" />
+                        <path className="cat-whiskers" d="M29 59 7 54m22 10L8 68m63-9 22-5m-22 11 21 3" />
+                      </svg>
+                      <strong>{SITE_TEXT.overview.favoriteAnimal}</strong>
+                    </div>
+                  </div>
+                  <div><span>{SITE_TEXT.overview.favoriteInterestLabel}</span><strong>{SITE_TEXT.overview.favoriteInterest}</strong></div>
                 </div>
               </Reveal>
             </div>

@@ -55,9 +55,11 @@ export const SITE_TEXT = {
     copyIdAria: "Copy my Discord ID",
     favoritesLabel: "A couple favorites",
     favoriteColorLabel: "Color",
-    favoriteColor: "Blue",
+    favoriteColor: "Navy",
     favoriteAnimalLabel: "Animal",
     favoriteAnimal: "Cats",
+    favoriteInterestLabel: "Free time",
+    favoriteInterest: "Gaming",
   },
   portrait: {
     ariaLabel: "Profile photo",
