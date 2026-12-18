@@ -5,8 +5,15 @@
   "site_text": {
     "meta": {
       "title": "storm_tuff’s corner",
-      "description": "A little page about me, my Discord, and my favorite person.",
-      "socialDescription": "My Discord, a few things about me, and my favorite person."
+      "description": "A little page about me, my Discord, some songs, and my favorite person.",
+      "socialDescription": "My Discord, a few things about me, some songs I like, and my favorite person."
+    },
+    "gate": {
+      "ariaLabel": "Start the music and enter the page",
+      "kicker": "HEY, YOU",
+      "title": "Come fly away.",
+      "song": "TheFatRat · Fly Away",
+      "button": "Let’s go"
     },
     "navigation": {
       "ariaLabel": "Main menu",
@@ -18,6 +25,7 @@
       "tagline": "My little corner of the internet.",
       "links": [
         "About me",
+        "Tunes",
         "My person",
         "Find me"
       ]
@@ -26,7 +34,7 @@
       "eyebrow": "Hey, I’m",
       "pfpNote": "yep, that’s me",
       "handle": "{handle}",
-      "intro": "I’m storm_tuff. This is my page—here’s my Discord and my favorite person.",
+      "intro": "I’m storm_tuff. Here’s my Discord, a little about me, and my favorite person.",
       "profileButton": "Find me on Discord",
       "copyButton": "Copy username",
       "copiedButton": "Copied!",
@@ -56,10 +64,30 @@
       "profileHost": "discord.com",
       "openProfile": "Open my profile",
       "copyHandleAria": "Copy my username",
-      "copyIdAria": "Copy my Discord ID"
+      "copyIdAria": "Copy my Discord ID",
+      "favoritesLabel": "A couple favorites",
+      "favoriteColorLabel": "Color",
+      "favoriteColor": "Blue",
+      "favoriteAnimalLabel": "Animal",
+      "favoriteAnimal": "Cats"
     },
     "portrait": {
-      "ariaLabel": "A photo of me"
+      "ariaLabel": "Profile photo"
+    },
+    "music": {
+      "section": "My tunes",
+      "heading": "Songs I",
+      "emphasis": "keep playing",
+      "ending": "a lot.",
+      "play": "Play {title}",
+      "pause": "Pause {title}",
+      "playing": "PLAYING",
+      "ready": "READY TO PLAY",
+      "flyTitle": "Fly Away",
+      "flyArtist": "TheFatRat feat. Anjulie",
+      "loveTitle": "Until I Found You",
+      "loveArtist": "Stephen Sanchez",
+      "iframeTitle": "{title} by {artist} official music video"
     },
     "love": {
       "section": "My favorite person",
@@ -69,16 +97,21 @@
       "portraitCaption": "my favorite guy",
       "detailsLabel": "MY PERSON",
       "detailsIntro": "I made him a little spot here because I love him. Simple as that.",
-      "handle": "Username",
+      "handle": "Handle",
       "discordId": "Discord ID",
       "joined": "Joined",
-      "age": "On Discord since",
+      "age": "Been here",
       "copyIdAria": "Copy {username}'s Discord ID",
       "profileButton": "His Discord profile",
       "serverButton": "Visit his server",
       "serverLabel": "HIS SERVER",
       "serverTitle": "Come say hi",
-      "joinButton": "Join the server"
+      "joinButton": "Join the server",
+      "songStatus": "{title} · {artist}",
+      "playing": "Playing",
+      "paused": "Paused",
+      "pauseButton": "Pause",
+      "playButton": "Play"
     },
     "connect": {
       "section": "Find me",
@@ -100,6 +133,12 @@
       "note": "around since {year}",
       "backToTop": "Back to top"
     },
+    "player": {
+      "ariaLabel": "Music player",
+      "paused": "Press play when you're ready",
+      "volume": "VOL",
+      "volumeAria": "Music volume"
+    },
     "feedback": {
       "copiedShort": "Copied",
       "copied": "Copied {label}!",
@@ -109,14 +148,15 @@
     "accessibility": {
       "skip": "Skip to the page",
       "brand": "{handle}, back to top",
-      "copyHandle": "Copy my username",
+      "copyHandle": "Copy my handle",
       "copyId": "Copy Discord ID",
+      "copyPfp": "Copy my pfp link",
       "copyServer": "Copy server invite",
       "copyProfileInfo": "My Discord info",
       "handleLabel": "Username",
       "discordIdLabel": "Discord ID",
       "serverInviteLabel": "Server invite",
-      "avatarFallback": "{initials} profile picture placeholder"
+      "avatarFallback": "{initials} monogram"
     }
   }
 }

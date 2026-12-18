@@ -21,6 +21,18 @@ import {
 } from "./profile";
 import { SITE_TEXT } from "./siteText";
 
+const FLY_AWAY = {
+  videoId: "cMg8KaMdDYo",
+  title: SITE_TEXT.music.flyTitle,
+  artist: SITE_TEXT.music.flyArtist,
+};
+
+const LOVE_SONG = {
+  videoId: "GxldQ9eX2wo",
+  title: SITE_TEXT.music.loveTitle,
+  artist: SITE_TEXT.music.loveArtist,
+};
+
 type IconName =
   | "arrow"
   | "arrowDown"
@@ -31,7 +43,10 @@ type IconName =
   | "link"
   | "menu"
   | "reset"
-  | "heart";
+  | "heart"
+  | "play"
+  | "pause"
+  | "music";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, ReactNode> = {
@@ -45,6 +60,9 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     menu: <><path d="M4 8h16" /><path d="M4 16h16" /></>,
     reset: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></>,
     heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />,
+    play: <path d="m8 5 11 7-11 7Z" />,
+    pause: <><path d="M9 5v14" /><path d="M15 5v14" /></>,
+    music: <><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>,
   };
 
   return (
@@ -185,8 +203,9 @@ function useScrollVariable(mode: "hero" | "scene") {
 
 const navItems = [
   { id: "overview", label: SITE_TEXT.navigation.links[0] },
-  { id: "love", label: SITE_TEXT.navigation.links[1] },
-  { id: "connect", label: SITE_TEXT.navigation.links[2] },
+  { id: "music", label: SITE_TEXT.navigation.links[1] },
+  { id: "love", label: SITE_TEXT.navigation.links[2] },
+  { id: "connect", label: SITE_TEXT.navigation.links[3] },
 ];
 
 function fillText(template: string, values: Record<string, string | number>) {
@@ -211,12 +230,170 @@ export default function App() {
   const [loveActive, setLoveActive] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(0.65);
+  const [musicPlayerReady, setMusicPlayerReady] = useState(false);
+  const [gateVisible, setGateVisible] = useState(true);
+  const [gateLeaving, setGateLeaving] = useState(false);
+  const musicFrameRef = useRef<HTMLIFrameElement>(null);
+  const activeVideoRef = useRef(FLY_AWAY.videoId);
+  const trackTimesRef = useRef<Record<string, number>>({
+    [FLY_AWAY.videoId]: 0,
+    [LOVE_SONG.videoId]: 0,
+  });
+  const playingRef = useRef(false);
+  const volumeRef = useRef(0.65);
+  const startRequestedRef = useRef(false);
+  const gateTimerRef = useRef<number | null>(null);
+  const musicTransitionTimersRef = useRef<number[]>([]);
+  const currentSong = loveActive ? LOVE_SONG : FLY_AWAY;
   const toastTimer = useRef<number | null>(null);
   const copyTimer = useRef<number | null>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const heroRef = useScrollVariable("hero");
   const sceneRef = useScrollVariable("scene");
   const loveSectionRef = useRef<HTMLElement>(null);
+  const sendMusicCommand = (func: string, args: unknown[] = []) => {
+    musicFrameRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func, args }),
+      "https://www.youtube-nocookie.com",
+    );
+  };
+
+  const clearMusicTransition = () => {
+    musicTransitionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    musicTransitionTimersRef.current = [];
+  };
+
+  const scheduleMusicTransition = (callback: () => void, delay: number) => {
+    const timer = window.setTimeout(callback, delay);
+    musicTransitionTimersRef.current.push(timer);
+  };
+
+  const startMusic = () => {
+    startRequestedRef.current = false;
+    sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
+    if (volumeRef.current > 0) sendMusicCommand("unMute");
+    else sendMusicCommand("mute");
+    sendMusicCommand("playVideo");
+    playingRef.current = true;
+    setPlaying(true);
+  };
+
+  const enterSite = () => {
+    if (gateLeaving) return;
+    window.scrollTo(0, 0);
+    startRequestedRef.current = true;
+    if (musicPlayerReady) startMusic();
+    setGateLeaving(true);
+    gateTimerRef.current = window.setTimeout(() => setGateVisible(false), 800);
+  };
+
+  const toggleMusic = () => {
+    clearMusicTransition();
+    const nextPlaying = !playingRef.current;
+    sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
+    if (volumeRef.current > 0) sendMusicCommand("unMute");
+    else sendMusicCommand("mute");
+    sendMusicCommand(nextPlaying ? "playVideo" : "pauseVideo");
+    playingRef.current = nextPlaying;
+    setPlaying(nextPlaying);
+  };
+
+  const changeMusicVolume = (nextVolume: number) => {
+    clearMusicTransition();
+    volumeRef.current = nextVolume;
+    setVolume(nextVolume);
+    sendMusicCommand("setVolume", [Math.round(nextVolume * 100)]);
+    if (nextVolume > 0) sendMusicCommand("unMute");
+    else sendMusicCommand("mute");
+  };
+
+  const onMusicPlayerLoad = () => {
+    sendMusicCommand("addEventListener", ["onStateChange"]);
+    sendMusicCommand("setVolume", [Math.round(volumeRef.current * 100)]);
+    setMusicPlayerReady(true);
+    if (startRequestedRef.current) startMusic();
+  };
+
+  useEffect(() => {
+    if (!musicPlayerReady || activeVideoRef.current === currentSong.videoId) return;
+    clearMusicTransition();
+    const nextVideoId = currentSong.videoId;
+    const resumeAt = trackTimesRef.current[nextVideoId] ?? 0;
+
+    if (!playingRef.current) {
+      activeVideoRef.current = nextVideoId;
+      sendMusicCommand("cueVideoById", [nextVideoId, resumeAt]);
+      return;
+    }
+
+    const steps = 12;
+    const fadeOut = (step: number) => {
+      sendMusicCommand("setVolume", [Math.round(volumeRef.current * (1 - step / steps) * 100)]);
+      if (step < steps) {
+        scheduleMusicTransition(() => fadeOut(step + 1), 50);
+        return;
+      }
+
+      activeVideoRef.current = nextVideoId;
+      sendMusicCommand("loadVideoById", [nextVideoId, resumeAt]);
+      const fadeIn = (fadeStep: number) => {
+        sendMusicCommand("setVolume", [Math.round(volumeRef.current * (fadeStep / steps) * 100)]);
+        if (fadeStep < steps) {
+          scheduleMusicTransition(() => fadeIn(fadeStep + 1), 65);
+        } else if (volumeRef.current > 0) {
+          sendMusicCommand("unMute");
+        }
+      };
+      scheduleMusicTransition(() => fadeIn(1), 180);
+    };
+
+    fadeOut(1);
+  }, [currentSong, musicPlayerReady]);
+
+  useEffect(() => {
+    if (!musicPlayerReady || !playing) return;
+    const timer = window.setInterval(() => sendMusicCommand("getCurrentTime"), 750);
+    return () => window.clearInterval(timer);
+  }, [musicPlayerReady, playing]);
+
+  useEffect(() => () => {
+    clearMusicTransition();
+    if (gateTimerRef.current) window.clearTimeout(gateTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    const onPlayerMessage = (event: MessageEvent) => {
+      if (event.origin !== "https://www.youtube-nocookie.com" && event.origin !== "https://www.youtube.com") return;
+      if (typeof event.data !== "string") return;
+      try {
+        const message = JSON.parse(event.data) as {
+          event?: string;
+          info?: number | { playerState?: number; currentTime?: number };
+          infoDelivery?: { playerState?: number; currentTime?: number };
+        };
+        const details = message.infoDelivery
+          ?? (typeof message.info === "object" ? message.info : undefined);
+        if (typeof details?.currentTime === "number") {
+          trackTimesRef.current[activeVideoRef.current] = details.currentTime;
+        }
+        const state = message.event === "infoDelivery"
+          ? details?.playerState
+          : typeof message.info === "number" ? message.info : details?.playerState;
+        if ((message.event === "onStateChange" || message.event === "infoDelivery") && typeof state === "number") {
+          const isPlaying = state === 1 || state === 3;
+          playingRef.current = isPlaying;
+          setPlaying(isPlaying);
+        }
+      } catch {
+        // Ignore non-JSON messages sent by the embedded player.
+      }
+    };
+    window.addEventListener("message", onPlayerMessage);
+    return () => window.removeEventListener("message", onPlayerMessage);
+  }, []);
+
   const notify = (message: string) => {
     setToast(message);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -318,7 +495,7 @@ export default function App() {
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = menuOpen ? "hidden" : "";
+    document.body.style.overflow = menuOpen || gateVisible ? "hidden" : "";
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
@@ -327,7 +504,7 @@ export default function App() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, gateVisible]);
 
   useEffect(() => () => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -358,7 +535,19 @@ export default function App() {
 
   return (
     <div className="site-shell">
-      <div className="page-content">
+      {gateVisible && (
+        <div className={`music-gate ${gateLeaving ? "is-leaving" : ""}`} role="dialog" aria-modal="true" aria-label={SITE_TEXT.gate.ariaLabel}>
+          <div className="music-gate-content">
+            <span className="music-gate-kicker">{SITE_TEXT.gate.kicker}</span>
+            <h1>{SITE_TEXT.gate.title}</h1>
+            <p>{SITE_TEXT.gate.song}</p>
+            <button type="button" onClick={enterSite} autoFocus>
+              <Icon name="play" size={18} /> {SITE_TEXT.gate.button}
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="page-content" inert={gateVisible}>
       <a className="skip-link" href="#overview">{SITE_TEXT.accessibility.skip}</a>
 
       <header className={`site-header ${scrolled ? "is-scrolled" : ""} ${loveActive ? "on-love" : ""}`}>
@@ -518,6 +707,14 @@ export default function App() {
                   {SITE_TEXT.overview.openProfile} <Icon name="arrow" />
                 </a>
               </Reveal>
+
+              <Reveal className="profile-card favorites-card" delay={260}>
+                <div className="card-top"><span>{SITE_TEXT.overview.favoritesLabel}</span><span>♡</span></div>
+                <div className="favorites-list">
+                  <div><span>{SITE_TEXT.overview.favoriteColorLabel}</span><strong className="favorite-blue">{SITE_TEXT.overview.favoriteColor}</strong></div>
+                  <div><span>{SITE_TEXT.overview.favoriteAnimalLabel}</span><strong><span aria-hidden="true">🐈 </span>{SITE_TEXT.overview.favoriteAnimal}</strong></div>
+                </div>
+              </Reveal>
             </div>
           </div>
         </section>
@@ -530,6 +727,40 @@ export default function App() {
             </div>
             <div className="scene-title" aria-hidden="true">{USER.username}</div>
             <div className="scene-corner">@{USER.username}</div>
+          </div>
+        </section>
+
+        <section className="music-section" id="music" aria-labelledby="music-title">
+          <div className="music-staff" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+          <svg className="flight-path" viewBox="0 0 800 500" fill="none" aria-hidden="true">
+            <path d="M-30 440C170 430 134 94 362 170c190 63 71 271 278 195 95-35 127-121 196-146" />
+            <path className="plane" d="m624 362 42-13-31 30-7 24-7-28-20-12 23-1Z" />
+          </svg>
+          <div className="container music-inner">
+            <Reveal>
+              <div className="section-index music-index"><span>02</span> {SITE_TEXT.music.section}</div>
+              <h2 id="music-title">{SITE_TEXT.music.heading}<br /><em>{SITE_TEXT.music.emphasis}</em><br />{SITE_TEXT.music.ending}</h2>
+            </Reveal>
+            <Reveal className="music-bottom" delay={120}>
+              <div className="music-description">
+                <p><strong>{currentSong.title}</strong> · {currentSong.artist}</p>
+              </div>
+              <button className={`music-main-button ${playing ? "is-playing" : ""}`} type="button" onClick={toggleMusic} aria-pressed={playing}>
+                <span className="music-button-icon"><Icon name={playing ? "pause" : "play"} size={28} /></span>
+                <span><small>{playing ? SITE_TEXT.music.playing : SITE_TEXT.music.ready}</small><strong>{fillText(playing ? SITE_TEXT.music.pause : SITE_TEXT.music.play, { title: currentSong.title })}</strong></span>
+              </button>
+            </Reveal>
+            <div className="music-embed">
+              <iframe
+                ref={musicFrameRef}
+                title={fillText(SITE_TEXT.music.iframeTitle, { title: currentSong.title, artist: currentSong.artist })}
+                src={`https://www.youtube-nocookie.com/embed/cMg8KaMdDYo?enablejsapi=1&playsinline=1&controls=1&rel=0&origin=${encodeURIComponent(window.location.origin)}`}
+                onLoad={onMusicPlayerLoad}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
           </div>
         </section>
 
@@ -552,7 +783,7 @@ export default function App() {
           <div className="love-glow" aria-hidden="true" />
           <div className="container love-inner">
             <Reveal className="love-heading">
-              <div className="section-index love-index"><span>02</span> {SITE_TEXT.love.section}</div>
+              <div className="section-index love-index"><span>03</span> {SITE_TEXT.love.section}</div>
               <h2 id="love-title">{SITE_TEXT.love.heading}<br /><em>{SITE_TEXT.love.emphasis}</em></h2>
               <p>{SITE_TEXT.love.intro}</p>
             </Reveal>
@@ -601,7 +832,11 @@ export default function App() {
               </div>
             </Reveal>
 
-
+            <div className="love-music-status">
+              <span className={`love-pulse ${playing ? "active" : ""}`}><i /><i /><i /></span>
+              <div><span>{fillText(SITE_TEXT.love.songStatus, { title: LOVE_SONG.title, artist: LOVE_SONG.artist }).toUpperCase()}</span><strong>{playing ? SITE_TEXT.love.playing : SITE_TEXT.love.paused}</strong></div>
+              <button type="button" onClick={toggleMusic}><Icon name={playing ? "pause" : "play"} size={17} />{playing ? SITE_TEXT.love.pauseButton : SITE_TEXT.love.playButton}</button>
+            </div>
           </div>
         </section>
 
@@ -609,7 +844,7 @@ export default function App() {
           <div className="connect-ring" aria-hidden="true" />
           <div className="container connect-inner">
             <Reveal>
-              <div className="section-index light-index"><span>03</span> {SITE_TEXT.connect.section}</div>
+              <div className="section-index light-index"><span>04</span> {SITE_TEXT.connect.section}</div>
               <h2 id="connect-title">{SITE_TEXT.connect.heading}<br /><em>{SITE_TEXT.connect.emphasis}</em></h2>
               <p>{SITE_TEXT.connect.intro}</p>
             </Reveal>
@@ -632,7 +867,20 @@ export default function App() {
         </div>
       </footer>
 
-
+      <aside className={`music-dock ${playing ? "is-playing" : ""}`} aria-label={SITE_TEXT.player.ariaLabel}>
+        <button className="dock-play" type="button" onClick={toggleMusic} aria-label={fillText(playing ? SITE_TEXT.music.pause : SITE_TEXT.music.play, { title: currentSong.title })} aria-pressed={playing}>
+          <Icon name={playing ? "pause" : "play"} size={18} />
+        </button>
+        <div className="dock-track">
+          <span>{currentSong.artist.toUpperCase()} · {currentSong.title.toUpperCase()}</span>
+          <strong>{playing ? currentSong.title : SITE_TEXT.player.paused}</strong>
+        </div>
+        <div className="dock-equalizer" aria-hidden="true"><i /><i /><i /><i /></div>
+        <label className="dock-volume">
+          <span>{SITE_TEXT.player.volume}</span>
+          <input type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => changeMusicVolume(Number(event.target.value))} aria-label={SITE_TEXT.player.volumeAria} />
+        </label>
+      </aside>
 
       <div className={`toast ${toast ? "is-visible" : ""}`} role="status" aria-live="polite">
         <span className="toast-icon"><Icon name="check" size={15} /></span>{toast}

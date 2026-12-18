@@ -784,6 +784,45 @@ a {
   grid-column: span 7;
 }
 
+.favorites-card {
+  min-height: 210px;
+  background: var(--paper-deep);
+  grid-column: span 12;
+}
+
+.favorites-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.favorites-list > div {
+  display: grid;
+  gap: 8px;
+}
+
+.favorites-list > div > span {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.favorites-list strong {
+  font-size: clamp(24px, 4vw, 42px);
+  letter-spacing: -0.05em;
+}
+
+.favorite-blue::before {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.28em;
+  border-radius: 50%;
+  background: var(--coral);
+  content: "";
+}
+
 .card-top,
 .card-footer {
   display: flex;
@@ -2691,7 +2730,8 @@ a {
   .username-card,
   .id-card,
   .created-card,
-  .link-card {
+  .link-card,
+  .favorites-card {
     min-height: 260px;
     grid-column: auto;
   }
