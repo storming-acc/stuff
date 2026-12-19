@@ -143,8 +143,9 @@ bool unpack_jn(JN* node, std::vector<NP>& out) {
 // flow.js as: the "not" wrapper around a condition.
 NP wrap_not(NP condition, bool negate) {
   if (!negate) return condition;
+  // flow.js as: a `not` wrapper is removed rather than doubled.
   JN* raw = condition.get();
-  if (raw && raw->kind == JK::Unary && raw->str == u"not") return condition;
+  if (raw && raw->kind == JK::Unary && raw->str == u"not" && raw->a) return std::move(raw->a);
   return js::make_unary(u"not", std::move(condition));
 }
 
@@ -330,7 +331,8 @@ Signature region_signature(detect::Instance& vm, const std::vector<Block*>& bloc
   const std::function<bool(const Term*)> is_slot = [&](const Term* t) -> bool {
     const Binding* b = de(t);
     if (!b) return false;
-    return b == vm.container.args || b == vm.container.upvals || b == vm.container.qn;
+    // flow.js al: only the argument table (f = container.args) defines the signature.
+    return b == vm.container.args;
   };
   walk_region_terms(blocks, [&](Block*, IRStmt&, Term& t) {
     if (t.k != Term::K::Node) return;
