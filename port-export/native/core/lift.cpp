@@ -311,7 +311,7 @@ long arg_index(const Term* t, const std::function<bool(const Term*)>& pred,
   const Term* n = up(t);
   if (!n || n->kind != JK::Index) return -1;
   if (!pred(peel(n->a.get()))) return -1;
-  const Term* idx = up(n->b.get());
+  const Term* idx = up(peel(n->b.get()));
   if (!idx || idx->kind != JK::Number) return -1;
   return static_cast<long>(idx->num);
 }
@@ -360,6 +360,23 @@ struct CellsAnalysis {
   std::map<const Block*, std::map<std::string, std::string>> os;  // block.os (in-maps)
 };
 
+// flow.js v(block, term): follow Ref terms to their defining expression.
+const Term* resolve_term(const Block* block, const Term* term) {
+  const Term* cur = term;
+  for (int i = 0; i < 256 && cur && cur->k == Term::K::Ref; ++i) {
+    if (cur->index < 0 || cur->index >= static_cast<long>(block->statements.size())) return cur;
+    const IRStmt& s = block->statements[cur->index];
+    const Term* next = nullptr;
+    if (s.exprs.size() == s.targets.size())
+      next = cur->slot < static_cast<long>(s.exprs.size()) ? s.exprs[cur->slot].get() : nullptr;
+    else if (s.targets.size() == 1 && !s.exprs.empty())
+      next = s.exprs[0].get();
+    if (!next) return cur;
+    cur = next;
+  }
+  return cur;
+}
+
 CellsAnalysis cells_analysis(detect::Instance& vm, Graph& graph, const Graph::Region& fn) {
   CellsAnalysis out;
   const std::function<bool(const Term*)> slot_pred = [&](const Term* t) -> bool {
@@ -392,7 +409,7 @@ CellsAnalysis cells_analysis(detect::Instance& vm, Graph& graph, const Graph::Re
     for (IRStmt& stmt : block->statements) {
       for (auto& expr : stmt.exprs) {
         if (!expr || expr->k != Term::K::Node || expr->kind != JK::Call) continue;
-        if (expr->a && state->alloc_pred(peel(expr->a.get()))) state->ss[expr.get()] = stmt.index;
+        if (expr->a && state->alloc_pred(resolve_term(block, expr->a.get()))) state->ss[expr.get()] = stmt.index;
       }
     }
   }
@@ -411,12 +428,12 @@ CellsAnalysis cells_analysis(detect::Instance& vm, Graph& graph, const Graph::Re
       auto it = in_map.find(term->reg);
       return it == in_map.end() ? "" : it->second;
     }
-    long idx = arg_index(term, state->slot_pred, [](const Term* t) -> const Term* {
-      return up(t);
+    long idx = arg_index(term, state->slot_pred, [block](const Term* t) -> const Term* {
+      return up(resolve_term(block, t));
     });
     if (idx >= 0) return "param:" + std::to_string(idx);
     if (term->kind == JK::Call) {
-      const Term* base = up(term->a.get());
+      const Term* base = resolve_term(block, term->a.get());
       if (state->alloc_pred(base)) {
         auto it = state->ss.find(term);
         if (it != state->ss.end())
@@ -442,7 +459,9 @@ CellsAnalysis cells_analysis(detect::Instance& vm, Graph& graph, const Graph::Re
         for (Block* s : b->successors)
           if (fn.members.count(s->id))
             for (const std::string& r : live_in[s]) out_keys.insert(r);
-        std::set<std::string> in_keys = out_keys;
+        // flow.js f: the live-in set starts from the upward-exposed registers and only grows.
+        std::set<std::string> in_keys = b->ue;
+        for (const std::string& r : out_keys) in_keys.insert(r);
         for (const std::string& r : out_keys)
           if (!b->written.count(r)) in_keys.insert(r);
         if (out_keys != live_out[b] || in_keys != live_in[b]) {
@@ -933,7 +952,36 @@ class Lifter {
         tt_(resolve(ctx.block, single->node->a.get()))) {
       if (std::getenv("PROM_DEBUG")) std::cerr << "[xs] cell-target try\n";
       std::string token = nn(ctx, ctx.xe(single->node->b.get()));
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[xs] cell-token=" << token << "\n";
+      if (std::getenv("PROM_DEBUG")) {
+        const Term* kt = single->node->b.get();
+        const Term* rt = resolve_term(ctx.block, kt);
+        {
+          const Binding* kb = de(kt);
+          std::cerr << "[xs-key] bind=" << (kb ? kb->id : -1) << " name=" << (kt && kt->kind == JK::Name ? to_std(kt->str) : std::string("?"))
+                    << " inRegs=" << (kb && vm_.container.pos == kb) << "," << (kb && std::find(vm_.container.registers.begin(), vm_.container.registers.end(), kb) != vm_.container.registers.end())
+                    << " spill=" << (kb && vm_.container.spill == kb) << " args=" << (kb && vm_.container.args == kb)
+                    << " upv=" << (kb && vm_.container.upvals == kb) << " qn=" << (kb && vm_.container.qn == kb) << "\n";
+        }
+        if (kt && kt->k == Term::K::Live) {
+          std::cerr << "[xs-live] reg=" << kt->reg << " os_size=" << ctx.block->os.size() << " keys:";
+          for (auto& kv : ctx.block->os) std::cerr << " " << kv.first << "=" << kv.second;
+          std::cerr << " | Je:";
+          for (auto& kv : ctx.block->Je) std::cerr << " " << kv.first << "=" << kv.second;
+          std::cerr << " | preds:";
+          for (Block* pr : ctx.block->predecessors) {
+            bool back = false;
+            for (Block* sc : pr->successors) if (sc == ctx.block) back = true;
+            std::cerr << " [" << pr->id << " succ=" << back << " pos=" << pr->os.size() << "]";
+          }
+          std::cerr << " | ue:";
+          for (auto& r : ctx.block->ue) std::cerr << " " << r;
+          std::cerr << "\n";
+        }
+        std::cerr << "[xs] cell-token=" << token << " key k=" << (kt ? (int)kt->k : -1)
+                  << " kkind=" << (kt ? (int)kt->kind : -1) << " rk=" << (rt ? (int)rt->k : -1)
+                  << " rkind=" << (rt ? (int)rt->kind : -1) << " rbase=" << (rt && rt->a ? (int)rt->a->k : -1)
+                  << " rbk=" << (rt && rt->a ? (int)rt->a->kind : -1) << "\n";
+      }
       if (!token.empty()) {
         NP value = render(stmt.exprs.empty() ? nullptr : stmt.exprs[0].get());
         if (stmt.ordered) note(stmt_index);
@@ -1176,7 +1224,7 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
       const std::string web = ctx.webs.find(key);
       if (std::getenv("PROM_DEBUG"))
         std::cerr << "[web] Live block=" << block->id << " reg=" << term->reg
-                  << " key=" << key << " web=" << web << "\n";
+                  << " key=" << key << " web=" << web << " name=" << to_std(qe(ctx, web)) << "\n";
       return js::make_name(qe(ctx, web));
     }
     if (term->k == Term::K::Ref) {
@@ -1550,6 +1598,7 @@ NP Lifter::ot(const Graph::Region& fn, const std::vector<std::string>& args, lon
   Signature sig = region_signature(vm_, fn.blocks);
   ctx->params.clear();
   for (long i = 0; i < sig.arity; ++i) ctx->params.push_back(to_s(fresh("a")));
+  if (std::getenv("PROM_DEBUG")) std::cerr << "[pos] pos=" << (vm_.container.pos ? vm_.container.pos->id : -1) << " Yt=" << (vm_.container.Yt ? vm_.container.Yt->id : -1) << " regs=" << vm_.container.registers.size() << "\n";
   ctx->xe = [ctx](const Term* t) -> std::string {
     if (!ctx->analysis.us) { LIFT_DBG("xe us EMPTY"); return ""; }
     LIFT_DBG("xe call");

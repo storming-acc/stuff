@@ -6965,6 +6965,7 @@ var ah = a((a, b) => {
       return b.emitters.set(a, d), this.ys(d, a, b), d;
     }
     ys(a, b, d) {
+      if (process.env.PROM_DEBUG) console.error("[ys-js] block " + b.id); // DEBUG-TEMP
       let e = this.vm,
         f = b.statements,
         g = b.terminator,
@@ -7065,7 +7066,7 @@ var ah = a((a, b) => {
             },
             ad = a => {
               if (!a || typeof a != "object") return a;
-              if (a.kind === s) return c.name(this["Qe"](d, i(a.reg)));
+              if (a.kind === s) { if (process.env.PROM_DEBUG) console.error("[web] Live block=" + b.id + " reg=" + a.reg + " key=" + k(b, a.reg) + " web=" + i(a.reg)); return c.name(this["Qe"](d, i(a.reg))); } // DEBUG-TEMP
               if (a.kind === r) {
                 let g = h(a.index, a.slot);
                 if (l.has(g)) return c.name(this["Qe"](d, j(a.index, a.slot)));
