@@ -67,11 +67,14 @@ bool same_value(const V& a, const V& b) {
   return a == b;
 }
 
-// Lua strings are kept as UTF-8 in the runtime, names and literal nodes as UTF-16.
+// Lua strings are byte strings in the runtime (one char per byte, as in flow.js), while names
+// and literal nodes are UTF-16. Bytes map to code units 1:1 so that string.len/sub/byte agree
+// with the reference; units above 0xFF (only possible from non-Latin-1 source text) are kept as
+// UTF-8 sequences.
 std::string to_utf8(const js::S& text) {
   std::string out;
   for (char16_t unit : text) {
-    if (unit < 0x80) {
+    if (unit < 0x100) {
       out += static_cast<char>(unit);
     } else if (unit < 0x800) {
       out += static_cast<char>(0xC0 | (unit >> 6));
@@ -87,21 +90,7 @@ std::string to_utf8(const js::S& text) {
 
 js::S to_utf16(const std::string& text) {
   js::S out;
-  for (std::size_t i = 0; i < text.size();) {
-    unsigned char c = static_cast<unsigned char>(text[i]);
-    if (c < 0x80) {
-      out += static_cast<char16_t>(c);
-      i += 1;
-    } else if ((c >> 5) == 0x6 && i + 1 < text.size()) {
-      out += static_cast<char16_t>(((c & 0x1F) << 6) | (text[i + 1] & 0x3F));
-      i += 2;
-    } else if (i + 2 < text.size()) {
-      out += static_cast<char16_t>(((c & 0x0F) << 12) | ((text[i + 1] & 0x3F) << 6) | (text[i + 2] & 0x3F));
-      i += 3;
-    } else {
-      i += 1;
-    }
-  }
+  for (char c : text) out += static_cast<char16_t>(static_cast<unsigned char>(c));
   return out;
 }
 

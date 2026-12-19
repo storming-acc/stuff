@@ -550,7 +550,7 @@ EvalResult eval_constant(const JN* raw, const std::map<S, Value>& env) {
         if (op == u"*") return eval_ok(Value::number(to_number(f) * to_number(g)));
         if (op == u"/") return eval_ok(Value::number(to_number(f) / to_number(g)));
         if (op == u"//") return eval_ok(Value::number(std::floor(to_number(f) / to_number(g))));
-        if (op == u"%") return eval_ok(Value::number(std::fmod(to_number(f), to_number(g))));
+        if (op == u"%") { const double a = to_number(f), b = to_number(g); return eval_ok(Value::number(a - std::floor(a / b) * b)); }
         if (op == u"^") return eval_ok(Value::number(std::pow(to_number(f), to_number(g))));
         if (op == u"..") return eval_ok(Value::string(js_string(f) + js_string(g)));
         const bool strict = f.kind == g.kind &&

@@ -13292,15 +13292,15 @@ var bg = a((a, b) => {
       step: b.name,
       pass: d,
       layer: e
-    }), c.trace) {
+    }), c.trace || process.env.PROM_TRACE) { // DEBUG-TEMP
       let f = require("fs"),
         g = require("path");
-      f["mkdirSync"](c.trace, {
+      f["mkdirSync"](c.trace || process.env.PROM_TRACE, {
         recursive: !0
       });
       let h = e > 1 ? `.layer${e}` : "",
         i = d > 1 ? `.pass${d}` : "";
-      f["writeFileSync"](g.join(c.trace, `${b.name}${h}${i}.lua`), a.source(), "latin1");
+      f["writeFileSync"](g.join(c.trace || process.env.PROM_TRACE, `${b.name}${h}${i}.lua`), a.source(), "latin1");
     }
   }
   function s(a, b, c, d) {

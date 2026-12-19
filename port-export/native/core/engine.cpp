@@ -61,12 +61,14 @@ void run_step(Context& ctx, const std::function<void(Context&)>& body, const std
                            .count();
   ctx.bump("time." + name, static_cast<long>(elapsed));
   if (options.pt) options.pt("end", name, pass, layer);
-  if (!options.trace.empty()) {
+  const char* ptrace_env = std::getenv("PROM_TRACE");  // DEBUG-TEMP
+  const std::string trace_dir = options.trace.empty() && ptrace_env ? std::string(ptrace_env) : options.trace;  // DEBUG-TEMP
+  if (!trace_dir.empty()) {
     const std::string suffix = (layer > 1 ? ".layer" + number(layer) : std::string()) +
                                (pass > 1 ? ".pass" + number(pass) : std::string());
     std::error_code code;
-    std::filesystem::create_directories(options.trace, code);
-    std::ofstream dump(options.trace + "/" + name + suffix + ".lua", std::ios::binary);
+    std::filesystem::create_directories(trace_dir, code);
+    std::ofstream dump(trace_dir + "/" + name + suffix + ".lua", std::ios::binary);
     const std::string bytes = latin1(ctx.source());
     dump.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
   }
