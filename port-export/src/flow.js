@@ -6903,6 +6903,7 @@ var ah = a((a, b) => {
         h = g.container;
       if (a.kind === d["Index"]) {
         let i = v(b.block, a.base);
+        if (process.env.PROM_DEBUG) console.error("[bs-js] block=" + b.block.id + " tt=" + !!this.tt(i) + " xe=" + String(b.xe(a.index))); // DEBUG-TEMP
         if (this.tt(i)) {
           let d = this.nn(b, b.xe(a.index));
           if (d) return c.name(d);
@@ -7030,6 +7031,7 @@ var ah = a((a, b) => {
       let aa = z === null ? [] : p(z),
         ab = [];
       for (let a = 0; a < f.length; a += 1) x.has(a) || ab.push(a);
+      if (process.env.PROM_DEBUG) console.error("[skip-js] block=" + b.id + " x=" + JSON.stringify([...x]) + " ab=" + JSON.stringify(ab) + " gidx=" + g.index + " kind=" + g.kind); // DEBUG-TEMP
       const plan = createPlanner({
         block: b, active: ab, references: p, liveReads: q, exitRefs: aa.concat(t), lastWrite: m
       });
@@ -7066,7 +7068,7 @@ var ah = a((a, b) => {
             },
             ad = a => {
               if (!a || typeof a != "object") return a;
-              if (a.kind === s) { if (process.env.PROM_DEBUG) console.error("[web] Live block=" + b.id + " reg=" + a.reg + " key=" + k(b, a.reg) + " web=" + i(a.reg)); return c.name(this["Qe"](d, i(a.reg))); } // DEBUG-TEMP
+              if (a.kind === s) { if (process.env.PROM_DEBUG) console.error("[web] Live block=" + b.id + " reg=" + a.reg + " web=" + i(a.reg)); return c.name(this["Qe"](d, i(a.reg))); } // DEBUG-TEMP
               if (a.kind === r) {
                 let g = h(a.index, a.slot);
                 if (l.has(g)) return c.name(this["Qe"](d, j(a.index, a.slot)));
@@ -7085,6 +7087,7 @@ var ah = a((a, b) => {
               let b = f[a];
               return b.targets.some(a => !a.reg) || b.targets.some((b, c) => l.has(h(a, c))) ? !0 : b.targets.every((b, c) => (k.get(h(a, c)) || 0) === 0);
             });
+          if (process.env.PROM_DEBUG) console.error("[emit-js] block=" + b.id + " ae=" + JSON.stringify(ae) + " counts=" + JSON.stringify(ae.map(a => f[a].targets.map(t => k.get(h(a, f[a].targets.indexOf(t))) || 0)))); // DEBUG-TEMP
           for (let a of ae) n.push(...this.xs(a, f[a], d, {
             render: ad,
             note: ac,
@@ -7242,7 +7245,8 @@ var ah = a((a, b) => {
       m.xe = a => m["Cs"](m.block, a, m.block.os, m.block["Je"]), b["forEach"]((a, b) => {
         a && m.cells.set(`param:${b + 1}`, a);
       });
-      for (let b of a.blocks) this["H"](b, m);
+      if (process.env.PROM_DEBUG) console.error("[ot-js] fn " + a.id + " blocks=" + a.blocks.length + " depth=" + e); // DEBUG-TEMP
+      for (let b of a.blocks) { try { this["H"](b, m); } catch (ex) { if (process.env.PROM_DEBUG) console.error("[ot-js-throw] block " + b.id + ": " + ex.message + " " + (ex.stack||"").split("\n").slice(0,4).join(" | ")); throw ex; } } // DEBUG-TEMP
       let n = this["Fs"](m, a),
         o = this["L"](i.region, m),
         p = new Set();

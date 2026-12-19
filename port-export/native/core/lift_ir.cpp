@@ -931,7 +931,8 @@ void region_liveness(Graph& g, const std::vector<Block*>& blocks, const std::set
       for (Block* s : b->successors)
         if (members.count(s->id))
           for (const std::string& r : s->Ze) live_out.insert(r);
-      std::set<std::string> live_in = live_out;
+      // flow.js t: the live-in set starts from the block's use set and adds live-out minus def.
+      std::set<std::string> live_in = b->use;
       for (const std::string& r : live_out)
         if (!b->def.count(r)) live_in.insert(r);
       if (!same(live_out, b->ve) || !same(live_in, b->Ze)) {

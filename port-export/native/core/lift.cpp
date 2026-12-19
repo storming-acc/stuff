@@ -831,6 +831,7 @@ class Lifter {
         std::string xe_token = ctx.xe(term->b.get());
         LIFT_DBG("bs xe done");
         std::string token = nn(ctx, xe_token);
+        if (std::getenv("PROM_DEBUG")) std::cerr << "[bs-tok] block=" << ctx.block->id << " xe=" << xe_token << " nn=" << token << "\n";
         LIFT_DBG("bs nn done");
         if (!token.empty()) return js::make_name(to_s(token));
       }
@@ -1290,6 +1291,7 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
         }
       }
     }
+    if (std::getenv("PROM_DEBUG")) std::cerr << "[emit-nat] block=" << block->id << " stmt=" << index << " emit=" << emit << "\n";
     if (!emit) continue;
     {
       std::string shape = "t:";
@@ -1408,7 +1410,8 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
   // walk back from the exit statement through state-register definitions (flow.js y/x)
   std::set<long> skip;
   std::vector<long> work;
-  const std::string vr = "r" + std::to_string(vm_.container.Yt->id);
+  const std::string xe_reg = "r" + std::to_string(vm_.container.pos->id);  // flow.js Xe (state register)
+  const std::string vr = "r" + std::to_string(vm_.container.Yt->id);          // flow.js Vr (value register)
   if (term.exit_stmt >= 0) work.push_back(term.exit_stmt);
   while (!work.empty()) {
     long idx = work.back();
@@ -1418,7 +1421,7 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
     for (const Term* t : refs[idx]) {
       if (condition_stmts.count(t->index)) continue;
       const Target* def = target_at(t->index, t->slot);
-      if (def && def->is_reg() && def->reg == vr) work.push_back(t->index);
+      if (def && def->is_reg() && def->reg == xe_reg) work.push_back(t->index);
     }
   }
 
@@ -1430,13 +1433,16 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
         droppable = true;
         break;
       }
-    if (!droppable && stmts[i].exprs.size() == 1 &&
-        dischargable(block, stmts[i].exprs[0].get())) {
+    // flow.js ps: a single dischargable expression decides on its own (targets all registers);
+    // the cell-token rule only applies to the other statements.
+    const bool single_discharge =
+        !droppable && stmts[i].exprs.size() == 1 && dischargable(block, stmts[i].exprs[0].get());
+    if (single_discharge) {
       droppable = true;
       for (const Target& t : stmts[i].targets)
         if (!t.is_reg()) droppable = false;
     }
-    if (!droppable && !stmts[i].ordered && !stmts[i].targets.empty()) {
+    if (!droppable && !single_discharge && !stmts[i].ordered && !stmts[i].targets.empty()) {
       droppable = true;
       for (size_t slot = 0; slot < stmts[i].targets.size(); ++slot) {
         const Target& t = stmts[i].targets[slot];
@@ -1473,6 +1479,7 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
   std::vector<long> active;
   for (long i = 0; i < len; ++i)
     if (!skip.count(i)) active.push_back(i);
+  if (std::getenv("PROM_DEBUG")) { std::cerr << "[skip-nat] block=" << block->id << " skip="; for (long x : skip) std::cerr << x << ","; std::cerr << " active=" << active.size() << " term.index=" << term.index << " exit_stmt=" << term.exit_stmt << " kind=" << term.kind << "\n"; }
 
   std::vector<const Term*> exit_with_condition = exit_refs;
   if (exit_stmt >= 0)
