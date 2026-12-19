@@ -770,7 +770,6 @@ class Lifter {
 
   // Generic renderer over Terms (flow.js Hr through the duck-typed tree).
   NP render_generic(const Term* term, const std::function<NP(const Term*)>& render) {
-    if (!term) return js::make_nil();
     switch (term->kind) {
       case JK::Nil: return js::make_nil();
       case JK::True: case JK::False: return js::make_boolean(term->kind == JK::True);
