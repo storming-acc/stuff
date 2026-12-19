@@ -153,6 +153,27 @@ double to_number(const Value& v) {
   return std::nan("");
 }
 
+// flow.js m(): number-or-undefined. Numbers pass through; strings must be a plain
+// decimal or 0x-hex literal; every other type (nil, boolean, table, ...) is undefined.
+bool arith_number(const Value& v, double& out) {
+  if (v.kind == Value::K::Num) { out = v.n; return true; }
+  if (v.kind != Value::K::Str) return false;
+  std::string text;
+  for (char16_t unit : v.s) text.push_back(static_cast<char>(unit & 0xFF));
+  static const std::regex decimal(R"(^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$)");
+  std::size_t start = (!text.empty() && (text[0] == '-' || text[0] == '+')) ? 1 : 0;
+  if (text.size() >= start + 2 && text[start] == '0' && (text[start + 1] == 'x' || text[start + 1] == 'X')) {
+    const std::string digits = text.substr(start + 2);
+    if (digits.empty() || digits.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return false;
+    const double value = static_cast<double>(std::stoull(digits, nullptr, 16));
+    out = (text[0] == '-') ? -value : value;
+    return true;
+  }
+  if (!std::regex_match(text, decimal)) return false;
+  out = std::strtod(text.c_str(), nullptr);
+  return !std::isnan(out);
+}
+
 // JavaScript truthiness.
 bool truthy(const Value& v) {
   switch (v.kind) {
@@ -540,6 +561,10 @@ EvalResult eval_constant(const JN* raw, const std::map<S, Value>& env) {
       const Value& g = right.value;
       const S& op = node->str;
       try {
+        if (op == u"+" || op == u"-" || op == u"*" || op == u"/" || op == u"//" || op == u"%" || op == u"^") {
+          double unused = 0;
+          if (!arith_number(f, unused) || !arith_number(g, unused)) return eval_fail();
+        }
         if (op == u"+") {
           if (f.kind == Value::K::Str || g.kind == Value::K::Str) {
             return eval_ok(Value::string(js_string(f) + js_string(g)));

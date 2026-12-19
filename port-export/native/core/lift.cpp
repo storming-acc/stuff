@@ -116,13 +116,13 @@ bool unpack_jn(JN* node, std::vector<NP>& out) {
   if (node->kind == JK::Table) {
     for (auto& e : node->list)
       if (e->ekey) return false;
-    if (node->list.empty()) return false;
+    // flow.js ar: an empty item list is still a (truthy) result.
     if (node->list.size() == 1) {
       JN* single = node->list[0]->b.get();
       if (single && (single->kind == JK::Call || single->kind == JK::Paren ||
                      single->kind == JK::Table)) {
         std::vector<NP> inner;
-        if (unpack_jn(single, inner) && !inner.empty()) {
+        if (unpack_jn(single, inner)) {
           for (NP& n : inner) out.push_back(std::move(n));
           return true;
         }
@@ -1559,7 +1559,7 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
     if (!*ret) return std::make_unique<JN>(JK::Return);
     NP value = clone_jn(**ret);
     std::vector<NP> items;
-    if (unpack_jn(value.get(), items) && !items.empty()) {
+    if (unpack_jn(value.get(), items)) {
       NP r = std::make_unique<JN>(JK::Return);
       r->list = std::move(items);
       return r;
