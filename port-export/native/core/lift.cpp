@@ -128,7 +128,8 @@ bool unpack_jn(JN* node, std::vector<NP>& out) {
         }
       }
     }
-    for (auto& e : node->list) out.push_back(std::move(e));
+    // flow.js ar: the item list is a.map(entry => entry.value), not the entries themselves.
+    for (auto& e : node->list) out.push_back(std::move(e->b));
     node->list.clear();
     return true;
   }
