@@ -62,6 +62,8 @@ bool has_call(const Term* t) {
   if (t->b && has_call(t->b.get())) return true;
   for (const auto& child : t->list)
     if (has_call(&child)) return true;
+  for (const auto& key : t->list2)
+    if (has_call(&key)) return true;
   return false;
 }
 
@@ -784,20 +786,29 @@ class Lifter {
         n->binding = term->binding;  // kept for the re-seat pass (flow.js clone semantics)
         return n;
       }
-      case JK::Binary: return js::make_binary(term->op, render(term->a.get()),
-                                              render(term->b.get()));
+      case JK::Binary: {
+        NP lhs = render(term->a.get());
+        NP rhs = render(term->b.get());
+        return js::make_binary(term->op, std::move(lhs), std::move(rhs));
+      }
       case JK::Unary: return js::make_unary(term->op, render(term->a.get()));
       case JK::Paren: return js::make_paren(render(term->a.get()));
-      case JK::Index: return js::make_index(render(term->a.get()), render(term->b.get()));
+      case JK::Index: {
+        NP base = render(term->a.get());
+        NP key = render(term->b.get());
+        return js::make_index(std::move(base), std::move(key));
+      }
       case JK::Call: {
         std::vector<NP> args;
         for (const Term& a : term->list) args.push_back(render(&a));
-        return js::make_call(render(term->a.get()), std::move(args));
+        NP base = render(term->a.get());
+        return js::make_call(std::move(base), std::move(args));
       }
       case JK::MethodCall: {
         std::vector<NP> args;
         for (const Term& a : term->list) args.push_back(render(&a));
-        return js::make_method_call(render(term->a.get()), term->str, std::move(args));
+        NP base = render(term->a.get());
+        return js::make_method_call(std::move(base), term->str, std::move(args));
       }
       case JK::Table: {
         std::vector<NP> entries;
