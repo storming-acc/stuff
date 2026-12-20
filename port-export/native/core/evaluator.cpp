@@ -68,7 +68,7 @@ struct LuaFunction : runtime::Function {
   const JN* body = nullptr;
   const std::vector<S>* params = nullptr;
   bool vararg = false;
-  Scope* closure = nullptr;
+  Scope* closure = nullptr;  bool is_closure() const override { return true; }
 };
 
 using NativeFn = std::function<Values(Machine::Impl&, Values&)>;

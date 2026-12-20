@@ -897,7 +897,10 @@ struct Evaluator::Impl {
     std::optional<V> value = plain_value(node);
     if (!value) return false;
     if (table) return std::holds_alternative<runtime::Table*>(*value);
-    return std::holds_alternative<runtime::Function*>(*value);
+    // flow.js av tests `instanceof LuaFunction`: builtins are plain JS functions and do not count.
+    if (!std::holds_alternative<runtime::Function*>(*value)) return false;
+    const runtime::Function* fn = std::get<runtime::Function*>(*value);
+    return fn && fn->is_closure();
   }
 
   // flow.js au: a key present in a table or, through __index tables, in the table's chain.

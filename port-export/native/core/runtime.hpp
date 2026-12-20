@@ -43,6 +43,8 @@ struct Object {
 struct Function {
   std::string name;
   virtual ~Function() = default;
+  // True for a Lua closure (flow.js LuaFunction), false for a builtin (a plain JS function in flow.js).
+  virtual bool is_closure() const { return false; }
 };
 
 struct Table : Object {
