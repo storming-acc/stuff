@@ -7046,6 +7046,7 @@ var ah = a((a, b) => {
             o = [],
             p = null,
             q = new Map(),
+            BLKP = b.id,
             t = a => {
               if (q.has(a)) return q.get(a);
               let b = f[a],
@@ -7057,7 +7058,7 @@ var ah = a((a, b) => {
             aa = -1,
             ac = a => {
               let b = t(a),
-                c = aa;
+                c = aa; if (process.env.PROM_DEBUG) console.error("[note-js] blk=" + BLKP + " idx=" + a + " cls=" + b + " boundary=" + (b === "store" ? v : b === "call" ? y : aa));
               b === "store" ? c = v : b === "call" && (c = y), a < c && (p === null && (p = {
                 small: a,
                 large: c
@@ -7071,6 +7072,7 @@ var ah = a((a, b) => {
               if (a.kind === s) { if (process.env.PROM_DEBUG) console.error("[web] Live block=" + b.id + " reg=" + a.reg + " web=" + i(a.reg)); return c.name(this["Qe"](d, i(a.reg))); } // DEBUG-TEMP
               if (a.kind === r) {
                 let g = h(a.index, a.slot);
+                if (process.env.PROM_DEBUG) console.error("[ref-js] blk=" + BLKP + " idx=" + a.index + " slot=" + a.slot + " mat=" + l.has(g) + " skip=" + x.has(a.index) + " drop=" + e.has(a.index));
                 if (l.has(g)) return c.name(this["Qe"](d, j(a.index, a.slot)));
                 if (x.has(a.index) || e.has(a.index)) return this.warn("dangling-value", {
                   block: b.id,
@@ -7088,11 +7090,11 @@ var ah = a((a, b) => {
               return b.targets.some(a => !a.reg) || b.targets.some((b, c) => l.has(h(a, c))) ? !0 : b.targets.every((b, c) => (k.get(h(a, c)) || 0) === 0);
             });
           if (process.env.PROM_DEBUG) console.error("[emit-js] block=" + b.id + " ae=" + JSON.stringify(ae) + " counts=" + JSON.stringify(ae.map(a => f[a].targets.map(t => k.get(h(a, f[a].targets.indexOf(t))) || 0)))); // DEBUG-TEMP
-          for (let a of ae) n.push(...this.xs(a, f[a], d, {
+          for (let a of ae) { let px = this.xs(a, f[a], d, {
             render: ad,
             note: ac,
             block: b
-          }));
+          }); if (process.env.PROM_DEBUG) console.error("[px-js] block=" + b.id + " stmt=" + a + " produced=" + px.length); n.push(...px); }
           let af = g.kind === "branch" ? ad(g.condition) : null,
             ag = z === null ? null : ad(f[z].exprs[0]);
           return {
@@ -7200,7 +7202,7 @@ var ah = a((a, b) => {
       let d = this["H"](a.header, b),
         e = as(d.condition(), a.negate),
         f = this["L"](a.body, b),
-        g = [];
+        g = []; if (process.env.PROM_DEBUG) console.error("[ss-js] header=" + a.header.id + " stmts=" + d.statements.length + " body=" + f.length);
       return d.statements.length === 0 ? g.push(c.ae(e, c.block(ah(f)))) : g.push(c.ae(c.boolean(!0), c.block(ah([...d.statements, c["Z"](as(e, !0), c.block([c["Ee"]()]), [], null), ...f])))), a.nt && g.push(d.returns()), g;
     }
     ot(a, b, e) {

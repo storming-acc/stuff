@@ -799,25 +799,28 @@ class Lifter {
         return js::make_index(std::move(base), std::move(key));
       }
       case JK::Call: {
+        NP base = render(term->a.get());
         std::vector<NP> args;
         for (const Term& a : term->list) args.push_back(render(&a));
-        NP base = render(term->a.get());
         return js::make_call(std::move(base), std::move(args));
       }
       case JK::MethodCall: {
+        NP base = render(term->a.get());
         std::vector<NP> args;
         for (const Term& a : term->list) args.push_back(render(&a));
-        NP base = render(term->a.get());
         return js::make_method_call(std::move(base), term->str, std::move(args));
       }
       case JK::Table: {
         std::vector<NP> entries;
         for (size_t i = 0; i < term->list.size(); ++i) {
-          NP value = render(&term->list[i]);
-          if (i < term->keyed.size() && term->keyed[i] && i < term->list2.size())
-            entries.push_back(js::make_entry(render(&term->list2[i]), std::move(value)));
-          else
-            entries.push_back(js::make_item(std::move(value)));
+          // flow.js renders a keyed entry's key before its value.
+          if (i < term->keyed.size() && term->keyed[i] && i < term->list2.size()) {
+            NP key = render(&term->list2[i]);
+            NP value = render(&term->list[i]);
+            entries.push_back(js::make_entry(std::move(key), std::move(value)));
+          } else {
+            entries.push_back(js::make_item(render(&term->list[i])));
+          }
         }
         return js::make_table(std::move(entries));
       }
@@ -1045,10 +1048,14 @@ class Lifter {
     NP cond = wrap_not(header.condition(), region.negate);
     std::vector<NP> body = L(*region.body, ctx);
     std::vector<NP> out;
+    if (std::getenv("PROM_DEBUG")) std::cerr << "[ss-nat] header=" << region.header->id << " stmts=" << header.statements.size() << " body=" << body.size() << "\n";
     if (header.statements.empty()) {
       out.push_back(js::make_while(std::move(cond), trimmer(std::move(body))));
     } else {
-      std::vector<NP> inner = std::move(header.statements);
+      // flow.js copies the cached header statements (`...d.statements`); the emitter is reused
+      // by later visits, so clone rather than move them out of the cache.
+      std::vector<NP> inner;
+      for (NP& st : header.statements) if (st) inner.push_back(clone_jn(*st));
       NP guard =
           js::make_if(wrap_not(std::move(cond), true), js::make_block(one_of(js::make_break())));
       inner.push_back(std::move(guard));
@@ -1207,6 +1214,7 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
   auto note = [&](long index) {
     const int cls = classify(index);
     long boundary = cls == 1 ? last_store : cls == 2 ? last_call : last_store_any;
+    if (std::getenv("PROM_DEBUG")) std::cerr << "[note-nat] blk=" << block->id << " idx=" << index << " cls=" << (cls == 1 ? "store" : cls == 2 ? "call" : "read") << " boundary=" << boundary << "\n";
     if (index < boundary) {
       if (!violation_set) {
         violation = {index, boundary};
@@ -1251,6 +1259,7 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
           (ds && slot >= 0 && slot < static_cast<long>(ds->targets.size()))
               ? &ds->targets[slot]
               : nullptr;
+      if (std::getenv("PROM_DEBUG")) std::cerr << "[ref-nat] blk=" << block->id << " idx=" << idx << " slot=" << slot << " mat=" << (dt && plan.materialized.count(dt) ? 1 : 0) << " inactive=" << (std::find(plan.active.begin(), plan.active.end(), idx) == plan.active.end() ? 1 : 0) << " drop=" << (plan.drop.count(idx) ? 1 : 0) << "\n";
       if (dt && plan.materialized.count(dt)) {
         const std::string dkey = def_key(block, idx, slot);
         const std::string web = ctx.webs.find(dkey);
@@ -1304,7 +1313,7 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
         }
       }
     }
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[emit-nat] block=" << block->id << " stmt=" << index << " emit=" << emit << "\n";
+    if (std::getenv("PROM_DEBUG")) { std::cerr << "[emit-nat] block=" << block->id << " stmt=" << index << " emit=" << emit << " counts="; for (const Target& t : stmt.targets) { auto it = plan.counts.find(&t); std::cerr << (it == plan.counts.end() ? 0 : it->second) << "/" << (plan.materialized.count(&t) ? 1 : 0) << "/" << (t.is_reg() ? 1 : 0) << ","; } std::cerr << "\n"; }
     if (!emit) continue;
     {
       std::string shape = "t:";
@@ -1316,6 +1325,7 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
       LIFT_DBG("emit stmt " + std::to_string(index) + " " + shape);
     }
     std::vector<NP> produced = xs(index, stmt, ctx, render, note);
+    if (std::getenv("PROM_DEBUG")) std::cerr << "[px-nat] block=" << block->id << " stmt=" << index << " produced=" << produced.size() << "\n";
     LIFT_DBG("emit stmt done " + std::to_string(index));
     for (NP& s : produced) result.out.push_back(std::move(s));
   }
@@ -1539,16 +1549,14 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
       if (t0 && plan.materialized.count(t0)) return false;
       return true;
     };
+    // flow.js: every violation forces its first droppable statement (no early exit).
     for (const auto& v : result.violations) {
       if (droppable(v.first)) {
         for (const Target& t : stmts[v.first].targets) forced.insert(&t);
         forced_any = true;
-        break;
-      }
-      if (droppable(v.second)) {
+      } else if (droppable(v.second)) {
         for (const Target& t : stmts[v.second].targets) forced.insert(&t);
         forced_any = true;
-        break;
       }
     }
     if (!forced_any) break;
