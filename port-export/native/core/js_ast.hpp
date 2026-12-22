@@ -120,11 +120,22 @@ struct WalkEdge {
 // Callers may also pass a one-argument visitor (node only) for plain traversals.
 template <class F>
 void walk(JN& node, F&& enter, WalkEdge* edge = nullptr) {
+  // A visitor returning bool prunes the node's children when it returns false (src/traversal.js walk()).
+  bool descend = true;
   if constexpr (std::is_invocable_v<F&, JN*, WalkEdge*>) {
-    enter(&node, edge);
+    if constexpr (std::is_same_v<std::invoke_result_t<F&, JN*, WalkEdge*>, bool>) {
+      descend = enter(&node, edge);
+    } else {
+      enter(&node, edge);
+    }
   } else {
-    enter(node);
+    if constexpr (std::is_same_v<std::invoke_result_t<F&, JN&>, bool>) {
+      descend = enter(node);
+    } else {
+      enter(node);
+    }
   }
+  if (!descend) return;
   for_each_child(node, [&](NP& child) {
     WalkEdge child_edge{&node, "", -1};
     walk(*child, enter, &child_edge);

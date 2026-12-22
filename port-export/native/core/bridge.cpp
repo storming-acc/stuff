@@ -10,7 +10,6 @@
 
 #include <array>
 #include <cstdlib>
-#include <iostream>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -199,19 +198,6 @@ std::u16string recover(const std::u16string& source) {
   try {
     engine::Options options;
     engine::Context ctx = engine::run(std::move(*get_chunk()), options);
-    if (std::getenv("PROM_DEBUG")) {
-      for (const auto& note : ctx.notes()) {
-        std::cerr << "[note] " << note.step << " (" << note.count << ") " << note.message << "\n";
-      }
-      for (const auto& warning : ctx.warnings()) {
-        std::cerr << "[warn] " << warning.step << ": " << warning.message << "\n";
-      }
-      for (const auto& entry : ctx.stats()) {
-        if (entry.first.rfind("time.", 0) != 0) {
-          std::cerr << "[stat] " << entry.first << " = " << entry.second << "\n";
-        }
-      }
-    }
     return roles_source(ctx.source());
   } catch (...) {
     return force ? source : fallback.value_or(source);

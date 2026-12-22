@@ -42,7 +42,6 @@ std::string latin1(const std::u16string& text) {
 void run_step(Context& ctx, const std::function<void(Context&)>& body, const std::string& name,
               long pass, long layer, const Options& options) {
   ctx.set_step(name);
-  if (std::getenv("PROM_DEBUG")) std::cerr << "[step] " << name << " P" << pass << " L" << layer << "\n";
   if (options.pt) options.pt("start", name, pass, layer);
   const auto started = std::chrono::steady_clock::now();
   try {
@@ -61,8 +60,7 @@ void run_step(Context& ctx, const std::function<void(Context&)>& body, const std
                            .count();
   ctx.bump("time." + name, static_cast<long>(elapsed));
   if (options.pt) options.pt("end", name, pass, layer);
-  const char* ptrace_env = std::getenv("PROM_TRACE");  // DEBUG-TEMP
-  const std::string trace_dir = options.trace.empty() && ptrace_env ? std::string(ptrace_env) : options.trace;  // DEBUG-TEMP
+  const std::string& trace_dir = options.trace;
   if (!trace_dir.empty()) {
     const std::string suffix = (layer > 1 ? ".layer" + number(layer) : std::string()) +
                                (pass > 1 ? ".pass" + number(pass) : std::string());

@@ -15,9 +15,7 @@
 #include <algorithm>
 #include <fstream>
 #include <cstdlib>
-#include <execinfo.h>
 #include <cstdio>
-#define LIFT_DBG(msg) do { if (std::getenv("PROM_DEBUG")) std::cerr << "[tn] " << msg << "\n"; } while (0)
 
 #include <iostream>
 #include <functional>
@@ -166,16 +164,6 @@ void trim_trailing(std::vector<NP>& statements) {
 
 // flow.js af: replace `unpack(t)` with the flattened table items inside a lifted body.
 NP flatten_unpacks(NP body) {
-  if (std::getenv("PROM_DEBUG")) {
-    long count = 0; long maxd = 0;
-    std::function<void(JN&, long)> probe = [&](JN& n, long d) {
-      if (++count > 2000000) return;
-      if (d > maxd) maxd = d;
-      js::for_each_child(n, [&](NP& c) { if (c && count <= 2000000) probe(*c, d + 1); });
-    };
-    probe(*body, 0);
-    std::cerr << "[flat] nodes=" << count << " maxdepth=" << maxd << "\n";
-  }
   auto replace = [](NP& slot) {
     if (!slot || slot->kind != JK::Call) return;
     JN* call = slot.get();
@@ -255,16 +243,7 @@ Planner::Plan Planner::plan(const std::set<const Target*>& forced) const {
   };
 
   out.active = active;
-  if (std::getenv("PROM_DEBUG"))
-    std::cerr << "[plan] block=" << block->id << " exit_refs=" << exit_refs.size();
   use(exit_refs, len);
-  if (std::getenv("PROM_DEBUG")) {
-    std::cerr << " counts=" << counts.size();
-    for (const Term* tp : exit_refs)
-      if (tp && tp->k == Term::K::Ref)
-        std::cerr << " ref(idx=" << tp->index << ",slot=" << tp->slot << ")";
-    std::cerr << "\n";
-  }
   for (auto it = active.rbegin(); it != active.rend(); ++it) {
     const long index = *it;
     if (index < 0 || index >= len) continue;
@@ -336,18 +315,30 @@ Signature region_signature(detect::Instance& vm, const std::vector<Block*>& bloc
     // flow.js al: only the argument table (f = container.args) defines the signature.
     return b == vm.container.args;
   };
+  // flow.js al: the visitor returns false for a matched argument index, so its children
+  // (including the base name) are not visited for the rs flag.
+  std::set<const Term*> skipped;
+  std::function<void(const Term*)> skip_below = [&](const Term* x) {
+    if (!x) return;
+    skipped.insert(x);
+    skip_below(x->a.get());
+    skip_below(x->b.get());
+    for (const Term& child : x->list) skip_below(&child);
+    for (const Term& child : x->list2) skip_below(&child);
+  };
   walk_region_terms(blocks, [&](Block*, IRStmt&, Term& t) {
     if (t.k != Term::K::Node) return;
+    if (skipped.count(&t)) return;
     if (t.kind == JK::Index && is_slot(peel(t.a.get()))) {
       long idx = arg_index(&t, is_slot, peel);
-      if (idx >= 1 && std::to_string(idx) ==
-                          std::to_string(static_cast<long>(idx))) {  // integer check
-        // Number.isInteger already implied by the cast round-trip below
-      }
       if (idx >= 1) {
         const Term* raw = up(t.b.get());
-        if (raw && raw->kind == JK::Number && raw->num == static_cast<double>(idx))
+        if (raw && raw->kind == JK::Number && raw->num == static_cast<double>(idx)) {
           out.arity = std::max(out.arity, idx);
+          skip_below(t.a.get());
+          skip_below(t.b.get());
+          return;
+        }
       }
     }
     if (t.kind == JK::Name && de(&t) == vm.container.args) out.rs = true;
@@ -423,7 +414,6 @@ CellsAnalysis cells_analysis(detect::Instance& vm, Graph& graph, const Graph::Re
   auto token_of = [state](const Block* block, const Term* term,
                           const std::map<std::string, std::string>& in_map,
                           const std::map<std::string, std::string>& je_map) -> std::string {
-    LIFT_DBG("token_of enter");
     if (!term) return "";
     if (term->k == Term::K::Ref) {
       auto it = je_map.find(std::to_string(term->index) + "." + std::to_string(term->slot));
@@ -836,34 +826,16 @@ class Lifter {
 
   // flow.js bs: render one IR term to JN.
   NP bs(const Term* term, FnCtx& ctx, const std::function<NP(const Term*)>& render) {
-    try {
     if (!term || term->k != Term::K::Node) return js::make_nil();
     if (term->kind == JK::Index && term->a) {
-      LIFT_DBG("bs index enter");
       const Term* resolved = resolve(ctx.block, term->a.get());
-      LIFT_DBG("bs resolved");
       if (tt_(resolved)) {
-        LIFT_DBG("bs tt true");
         std::string xe_token = ctx.xe(term->b.get());
-        LIFT_DBG("bs xe done");
         std::string token = nn(ctx, xe_token);
-        if (std::getenv("PROM_DEBUG")) std::cerr << "[bs-tok] block=" << ctx.block->id << " xe=" << xe_token << " nn=" << token << "\n";
-        LIFT_DBG("bs nn done");
         if (!token.empty()) return js::make_name(to_s(token));
       }
       const bool is_env = env_role() && de(resolved) == env_role();
       const bool is_args = de(resolved) == vm_.container.args;
-      if (std::getenv("PROM_DEBUG")) {
-        std::string bname = (term->b && term->b->k == Term::K::Node && term->b->kind == JK::Name)
-                                ? to_std(term->b->str) : "?";
-        std::cerr << "[bs] index base=" << bname
-                  << " resolved_k=" << (resolved ? (int)resolved->k : -1)
-                  << " resolved_kind=" << (resolved ? (int)resolved->kind : -1)
-                  << " tt=" << tt_(resolved)
-                  << " is_env=" << is_env << " is_args=" << is_args
-                  << " env=" << (void*)vm_.env << " de=" << (void*)de(resolved)
-                  << " env_role=" << (void*)env_role() << "\n";
-      }
       if (is_env || is_args) {
         NP rendered = render(term->b.get());
         JN* idx = js::unparen(rendered.get());
@@ -890,16 +862,6 @@ class Lifter {
       if (role != cs_.end()) return ks(ctx, role->second);
     }
     return render_generic(term, render);
-    } catch (const std::exception& e) {
-      void* frames[24];
-      int n = backtrace(frames, 24);
-      char** syms = backtrace_symbols(frames, n);
-      std::cerr << "[tn] bs exception: " << e.what()
-                << " kind=" << (term ? (int)term->kind : -1) << "\n";
-      for (int i = 1; i < n && i < 8; ++i) std::cerr << "  " << syms[i] << "\n";
-      free(syms);
-      throw;
-    }
   }
 
   // flow.js ms: a call to a closure creator becomes the lifted closure.
@@ -967,38 +929,7 @@ class Lifter {
     // flow.js xs: a store whose base peels to the upvalue table becomes a cell assignment.
     if (single && single->node && single->node->a &&
         tt_(resolve(ctx.block, single->node->a.get()))) {
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[xs] cell-target try\n";
       std::string token = nn(ctx, ctx.xe(single->node->b.get()));
-      if (std::getenv("PROM_DEBUG")) {
-        const Term* kt = single->node->b.get();
-        const Term* rt = resolve_term(ctx.block, kt);
-        {
-          const Binding* kb = de(kt);
-          std::cerr << "[xs-key] bind=" << (kb ? kb->id : -1) << " name=" << (kt && kt->kind == JK::Name ? to_std(kt->str) : std::string("?"))
-                    << " inRegs=" << (kb && vm_.container.pos == kb) << "," << (kb && std::find(vm_.container.registers.begin(), vm_.container.registers.end(), kb) != vm_.container.registers.end())
-                    << " spill=" << (kb && vm_.container.spill == kb) << " args=" << (kb && vm_.container.args == kb)
-                    << " upv=" << (kb && vm_.container.upvals == kb) << " qn=" << (kb && vm_.container.qn == kb) << "\n";
-        }
-        if (kt && kt->k == Term::K::Live) {
-          std::cerr << "[xs-live] reg=" << kt->reg << " os_size=" << ctx.block->os.size() << " keys:";
-          for (auto& kv : ctx.block->os) std::cerr << " " << kv.first << "=" << kv.second;
-          std::cerr << " | Je:";
-          for (auto& kv : ctx.block->Je) std::cerr << " " << kv.first << "=" << kv.second;
-          std::cerr << " | preds:";
-          for (Block* pr : ctx.block->predecessors) {
-            bool back = false;
-            for (Block* sc : pr->successors) if (sc == ctx.block) back = true;
-            std::cerr << " [" << pr->id << " succ=" << back << " pos=" << pr->os.size() << "]";
-          }
-          std::cerr << " | ue:";
-          for (auto& r : ctx.block->ue) std::cerr << " " << r;
-          std::cerr << "\n";
-        }
-        std::cerr << "[xs] cell-token=" << token << " key k=" << (kt ? (int)kt->k : -1)
-                  << " kkind=" << (kt ? (int)kt->kind : -1) << " rk=" << (rt ? (int)rt->k : -1)
-                  << " rkind=" << (rt ? (int)rt->kind : -1) << " rbase=" << (rt && rt->a ? (int)rt->a->k : -1)
-                  << " rbk=" << (rt && rt->a ? (int)rt->a->kind : -1) << "\n";
-      }
       if (!token.empty()) {
         NP value = render(stmt.exprs.empty() ? nullptr : stmt.exprs[0].get());
         if (stmt.ordered) note(stmt_index);
@@ -1043,12 +974,9 @@ class Lifter {
   // flow.js Ss: a while region.
   std::vector<NP> Ss(const Region_& region, FnCtx& ctx) {
     Emitter& header = H(region.header, ctx);
-    if (std::getenv("PROM_DEBUG"))
-      std::cerr << "[L] read cond (Ss-header) block=" << region.header->id << "\n";
     NP cond = wrap_not(header.condition(), region.negate);
     std::vector<NP> body = L(*region.body, ctx);
     std::vector<NP> out;
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[ss-nat] header=" << region.header->id << " stmts=" << header.statements.size() << " body=" << body.size() << "\n";
     if (header.statements.empty()) {
       out.push_back(js::make_while(std::move(cond), trimmer(std::move(body))));
     } else {
@@ -1064,8 +992,6 @@ class Lifter {
       out.push_back(js::make_while(js::make_boolean(true), trimmer(std::move(inner))));
     }
     if (region.nt) {
-      if (std::getenv("PROM_DEBUG"))
-        std::cerr << "[L] read returns (Ss-nt) block=" << region.header->id << "\n";
       out.push_back(header.returns());
     }
     return out;
@@ -1089,8 +1015,6 @@ class Lifter {
       return out;
     }
     if (region.kind == "return") {
-      if (std::getenv("PROM_DEBUG"))
-        std::cerr << "[L] read returns (return-region) block=" << region.block->id << "\n";
       out.push_back(H(region.block, ctx).returns());
       return out;
     }
@@ -1102,8 +1026,6 @@ class Lifter {
     }
     if (region.kind == "if") {
       Emitter& e = H(region.block, ctx);
-      if (std::getenv("PROM_DEBUG"))
-        std::cerr << "[L] read cond (if-region) block=" << region.block->id << "\n";
       NP cond = wrap_not(e.condition(), region.negate);
       NP then_block = js::make_block(L(*region.then_, ctx));
       NP else_block = region.else_ ? js::make_block(L(*region.else_, ctx)) : nullptr;
@@ -1121,8 +1043,6 @@ class Lifter {
       std::vector<NP> body = L(*region.body, ctx);
       body.insert(body.end(), std::make_move_iterator(latch.statements.begin()),
                   std::make_move_iterator(latch.statements.end()));
-      if (std::getenv("PROM_DEBUG"))
-        std::cerr << "[L] read cond (repeat-latch) block=" << region.latch->id << "\n";
       NP cond = wrap_not(latch.condition(), region.negate);
       out.push_back(js::make_repeat(trimmer(std::move(body)), std::move(cond)));
       return out;
@@ -1192,8 +1112,6 @@ class Lifter {
 EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx,
                              const std::vector<std::vector<const Term*>>& refs,
                              long exit_stmt) {
-  LIFT_DBG("emit enter block=" + std::to_string(block->id));
-  try {
   EmitResult result;
   const std::vector<IRStmt>& stmts = block->statements;
   const long len = static_cast<long>(stmts.size());
@@ -1214,7 +1132,6 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
   auto note = [&](long index) {
     const int cls = classify(index);
     long boundary = cls == 1 ? last_store : cls == 2 ? last_call : last_store_any;
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[note-nat] blk=" << block->id << " idx=" << index << " cls=" << (cls == 1 ? "store" : cls == 2 ? "call" : "read") << " boundary=" << boundary << "\n";
     if (index < boundary) {
       if (!violation_set) {
         violation = {index, boundary};
@@ -1240,13 +1157,9 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
       ~DepthDec() { --d;
       }
     } depth_dec{render_depth};
-    if (term->k == Term::K::Node && term->kind == JK::Call) LIFT_DBG("render call");
     if (term->k == Term::K::Live) {
       const std::string key = live_key(block, term->reg);
       const std::string web = ctx.webs.find(key);
-      if (std::getenv("PROM_DEBUG"))
-        std::cerr << "[web] Live block=" << block->id << " reg=" << term->reg
-                  << " key=" << key << " web=" << web << " name=" << to_std(qe(ctx, web)) << "\n";
       return js::make_name(qe(ctx, web));
     }
     if (term->k == Term::K::Ref) {
@@ -1259,13 +1172,9 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
           (ds && slot >= 0 && slot < static_cast<long>(ds->targets.size()))
               ? &ds->targets[slot]
               : nullptr;
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[ref-nat] blk=" << block->id << " idx=" << idx << " slot=" << slot << " mat=" << (dt && plan.materialized.count(dt) ? 1 : 0) << " inactive=" << (std::find(plan.active.begin(), plan.active.end(), idx) == plan.active.end() ? 1 : 0) << " drop=" << (plan.drop.count(idx) ? 1 : 0) << "\n";
       if (dt && plan.materialized.count(dt)) {
         const std::string dkey = def_key(block, idx, slot);
         const std::string web = ctx.webs.find(dkey);
-        if (std::getenv("PROM_DEBUG"))
-          std::cerr << "[web] Ref block=" << block->id << " idx=" << idx
-                    << " slot=" << slot << " key=" << dkey << " web=" << web << "\n";
         return js::make_name(qe(ctx, web));
       }
       const bool in_active =
@@ -1291,7 +1200,6 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
       out = js::make_paren(std::move(out));
     return out;
   };
-  LIFT_DBG("emit render ready");
 
   // statements to emit (flow.js ae's `ae` filter)
   for (long index : plan.active) {
@@ -1313,7 +1221,6 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
         }
       }
     }
-    if (std::getenv("PROM_DEBUG")) { std::cerr << "[emit-nat] block=" << block->id << " stmt=" << index << " emit=" << emit << " counts="; for (const Target& t : stmt.targets) { auto it = plan.counts.find(&t); std::cerr << (it == plan.counts.end() ? 0 : it->second) << "/" << (plan.materialized.count(&t) ? 1 : 0) << "/" << (t.is_reg() ? 1 : 0) << ","; } std::cerr << "\n"; }
     if (!emit) continue;
     {
       std::string shape = "t:";
@@ -1322,39 +1229,17 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
       shape += " e:";
       for (const auto& e : stmt.exprs)
         shape += e ? std::to_string((int)e->k) + "/" + std::to_string((int)e->kind) + "," : "null,";
-      LIFT_DBG("emit stmt " + std::to_string(index) + " " + shape);
     }
     std::vector<NP> produced = xs(index, stmt, ctx, render, note);
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[px-nat] block=" << block->id << " stmt=" << index << " produced=" << produced.size() << "\n";
-    LIFT_DBG("emit stmt done " + std::to_string(index));
     for (NP& s : produced) result.out.push_back(std::move(s));
   }
 
-  LIFT_DBG("emit after stmts");
   if (block->terminator.kind == "branch" && block->terminator.condition) {
     const Term* cnd = block->terminator.condition;
-    if (std::getenv("PROM_DEBUG")) {
-      std::cerr << "[cond] block=" << block->id << " k=" << (int)cnd->k
-                << " kind=" << (int)cnd->kind << " reg=" << cnd->reg
-                << " idx=" << cnd->index << " slot=" << cnd->slot;
-      if (cnd->k == Term::K::Ref && cnd->index >= 0 &&
-          cnd->index < static_cast<long>(stmts.size())) {
-        const IRStmt& ds = stmts[cnd->index];
-        if (cnd->slot >= 0 && cnd->slot < static_cast<long>(ds.targets.size())) {
-          const Target* dt = &ds.targets[cnd->slot];
-          auto cit = plan.counts.find(dt);
-          std::cerr << " defcount=" << (cit == plan.counts.end() ? -1 : cit->second)
-                    << " mat=" << plan.materialized.count(dt)
-                    << " drop=" << plan.drop.count(cnd->index);
-        }
-      }
-      std::cerr << "\n";
-    }
     result.condition = render(cnd);
   }
   if (exit_stmt >= 0 && exit_stmt < len && !stmts[exit_stmt].exprs.empty())
     result.returns = render(stmts[exit_stmt].exprs[0].get());
-  LIFT_DBG("emit end");
 
   result.has_violation = violation_set;
   result.violation = violation;
@@ -1370,22 +1255,12 @@ EmitResult Lifter::emit_once(const Planner::Plan& plan, Block* block, FnCtx& ctx
   // drop the marker nulls
   result.out.erase(std::remove(result.out.begin(), result.out.end(), nullptr), result.out.end());
   return result;
-  } catch (const std::exception& e) {
-    void* frames[32];
-    int n = backtrace(frames, 32);
-    char** syms = backtrace_symbols(frames, n);
-    std::cerr << "[tn] emit exception: " << e.what() << "\n";
-    for (int i = 0; i < n && i < 16; ++i) std::cerr << "  " << syms[i] << "\n";
-    free(syms);
-    throw;
-  }
 }
 
 std::vector<std::pair<std::string, std::string>> Lifter::pending_warnings_;
 
 // flow.js ys: emit one block through the planner.
 void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
-  LIFT_DBG("ys block=" + std::to_string(block->id));
   const std::vector<IRStmt>& stmts = block->statements;
   const long len = static_cast<long>(stmts.size());
   ctx.block = block;
@@ -1502,7 +1377,6 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
   std::vector<long> active;
   for (long i = 0; i < len; ++i)
     if (!skip.count(i)) active.push_back(i);
-  if (std::getenv("PROM_DEBUG")) { std::cerr << "[skip-nat] block=" << block->id << " skip="; for (long x : skip) std::cerr << x << ","; std::cerr << " active=" << active.size() << " term.index=" << term.index << " exit_stmt=" << term.exit_stmt << " kind=" << term.kind << "\n"; }
 
   std::vector<const Term*> exit_with_condition = exit_refs;
   if (exit_stmt >= 0)
@@ -1536,9 +1410,7 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
         if (forced.insert(t).second) added = true;
       if (added) continue;
     }
-    LIFT_DBG("ys plan attempt");
     result = emit_once(plan, block, ctx, refs, exit_stmt);
-    LIFT_DBG("ys emit done");
     for (auto& w : pending_warnings_) warnings_.push_back(w);
     pending_warnings_.clear();
     if (!result.has_violation) break;
@@ -1596,7 +1468,6 @@ void Lifter::ys(Emitter& out, Block* block, FnCtx& ctx) {
 
 // flow.js ot: lift one function region.
 NP Lifter::ot(const Graph::Region& fn, const std::vector<std::string>& args, long depth) {
-  LIFT_DBG("ot enter id=" + std::to_string(fn.id));
   if (depth > 200 || active_.count(&fn)) {
     warn("recursive-closure",
          "{\"kind\":\"recursive-closure\",\"id\":" + std::to_string(fn.id) + "}");
@@ -1605,45 +1476,44 @@ NP Lifter::ot(const Graph::Region& fn, const std::vector<std::string>& args, lon
   active_.insert(&fn);
   ++ot_calls_;
 
-  std::shared_ptr<FnCtx> ctx;
+  // flow.js ot builds a fresh context `m` on every call (fresh emitters, names, cells, webs).
+  // Only the structure and cell analysis are reused from the cache; the mutable state is never shared.
+  std::shared_ptr<FnCtx> ctx = std::make_shared<FnCtx>();
+  ctx->fn = &fn;
+  ctx->depth = depth;
+  // flow.js ot builds a fresh context `m` on every call (fresh emitters, names, cells, webs).
+  // The structure is recomputed per call; only the cell analysis is reused from the cache.
+  ctx->structure = structure_region(cfg_, fn);
+  for (const auto& [header, loop] : ctx->structure.loops)
+    for (Block* m : loop->members) ctx->Ns.insert(m->id);
+  ctx->webs = region_ranges(fn.blocks, fn.members);
   auto cached = analysis_cache_.find(&fn);
   if (cached != analysis_cache_.end()) {
-    ctx = cached->second;
+    ctx->analysis = cached->second->analysis;
   } else {
-    ctx = std::make_shared<FnCtx>();
-    ctx->fn = &fn;
-    ctx->depth = depth;
-    ctx->structure = structure_region(cfg_, fn);
-    for (const auto& [header, loop] : ctx->structure.loops)
-      for (Block* m : loop->members) ctx->Ns.insert(m->id);
-    ctx->webs = region_ranges(fn.blocks, fn.members);
     ctx->analysis = cells_analysis(vm_, cfg_, fn);
-    if (cfg_.shared.empty()) analysis_cache_[&fn] = ctx;
+    if (cfg_.shared.empty()) {
+      auto snapshot = std::make_shared<FnCtx>();
+      snapshot->analysis = ctx->analysis;
+      analysis_cache_[&fn] = snapshot;
+    }
   }
-  LIFT_DBG("ot structure done");
   for (const auto& [kind, json] : ctx->structure.warnings) warn(kind, json);
 
   Signature sig = region_signature(vm_, fn.blocks);
   ctx->params.clear();
   for (long i = 0; i < sig.arity; ++i) ctx->params.push_back(to_s(fresh("a")));
-  if (std::getenv("PROM_DEBUG")) std::cerr << "[pos] pos=" << (vm_.container.pos ? vm_.container.pos->id : -1) << " Yt=" << (vm_.container.Yt ? vm_.container.Yt->id : -1) << " regs=" << vm_.container.registers.size() << "\n";
   ctx->xe = [ctx](const Term* t) -> std::string {
-    if (!ctx->analysis.us) { LIFT_DBG("xe us EMPTY"); return ""; }
-    LIFT_DBG("xe call");
+    if (!ctx->analysis.us) return "";
     std::string r = ctx->analysis.us(ctx->block, t, ctx->block->os, ctx->block->Je);
-    LIFT_DBG("xe done");
     return r;
   };
   for (size_t i = 0; i < args.size(); ++i)
     if (!args[i].empty()) ctx->cells["param:" + std::to_string(i + 1)] = args[i];
-  LIFT_DBG("ot before H loop");
   for (Block* block : fn.blocks) H(block, *ctx);
-  LIFT_DBG("ot H loop done");
 
   std::vector<S> cell_decls = Fs(*ctx, fn);
-  LIFT_DBG("ot before L");
   std::vector<NP> body = L(*ctx->structure.region, *ctx);
-  LIFT_DBG("ot L done");
 
   std::set<std::string> used_names;
   std::function<void(JN&, int)> checked_walk = [&](JN& node, int depth) {
@@ -1659,8 +1529,6 @@ NP Lifter::ot(const Graph::Region& fn, const std::vector<std::string>& args, lon
   for (std::size_t bi = 0; bi < body.size(); ++bi) {
     NP& stmt = body[bi];
     if (!stmt) continue;
-    if (std::getenv("PROM_DEBUG"))
-      std::cerr << "[ot] walk stmt " << bi << " of " << body.size() << "\n";
     checked_walk(*stmt, 0);
   }
   std::vector<S> kept;
@@ -1837,16 +1705,9 @@ void devirtualize(engine::Context& ctx) {
     detect::Result found = detect::detect(ctx.chunk());
     for (const auto& [fn, reason] : found.rejected)
       ctx.bump("devirtualize.rejected." + reason, 1);
-    if (std::getenv("PROM_DEBUG")) {
-      long nodes = 0;
-      js::walk(ctx.chunk(), [&](JN&) { ++nodes; });
-      std::cerr << "[lift] round " << round << " instances=" << found.instances.size()
-                << " nodes=" << nodes << "\n";
-    }
     if (found.instances.empty()) break;
     for (auto& instance : found.instances) {
       // ---- flow.js af ----
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] partition\n";
       Graph graph = partition(*instance);
       LiftOptions options;
       options.counter = counter;
@@ -1860,24 +1721,8 @@ void devirtualize(engine::Context& ctx) {
                 i < instance->fe->list.size())
               options.varargs = instance->fe->list[i].get();
       }
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] tn\n";
       LiftResult lifted;
-      try {
         lifted = lift_instance(*instance, graph, options);
-      } catch (const std::exception& e) {
-        void* frames[32];
-        int n = backtrace(frames, 32);
-        char** syms = backtrace_symbols(frames, n);
-        std::cerr << "[lift] exception: " << e.what() << "\n";
-        for (int i = 0; i < n; ++i) std::cerr << "  " << syms[i] << "\n";
-        free(syms);
-        throw;
-      }
-      if (std::getenv("PROM_DEBUG")) {
-        long bn = 0;
-        if (lifted.body) js::walk(*lifted.body, [&](JN&) { ++bn; });
-        std::cerr << "[lift] tn done body_nodes=" << bn << "\n";
-      }
       counter = lifted.counter;
       for (const auto& [kind, json] : lifted.warnings) {
         ctx.warn("lift: " + kind + " " + json);
@@ -1885,7 +1730,6 @@ void devirtualize(engine::Context& ctx) {
       }
       // ---- flow.js z: re-seat carried locals inside the lifted body ----
       long reseated = 0;
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] reseat\n";
       if (lifted.body) {
         std::map<const Binding*, JN*> carried = carried_values(*instance);
         const long max_level = wrapper_max_level(*instance);
@@ -1933,7 +1777,6 @@ void devirtualize(engine::Context& ctx) {
       if (reseated) ctx.bump("devirtualize.reseated", reseated);
       // ---- flow.js ae: splice the lifted body in place of the instance's call ----
       std::string how = "closure";
-      if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] replace\n";
       {
         JN* call = instance->fe;
         JN* return_stmt = nullptr;
@@ -1972,33 +1815,9 @@ void devirtualize(engine::Context& ctx) {
               if (block_node->list[i].get() == return_stmt) {
                 std::vector<NP> replacement;
                 if (lifted.body) {
-                  if (std::getenv("PROM_DEBUG"))
-                    std::cerr << "[lift] splice begin stmts=" << lifted.body->list.size() << "\n";
                   size_t sidx = 0;
                   for (auto& s : lifted.body->list) {
-                    if (std::getenv("PROM_DEBUG") && s) {
-                      long visits = 0;
-                      std::map<const JN*, int> parents;
-                      std::function<void(JN&)> probe = [&](JN& n) {
-                        ++visits;
-                        js::for_each_child(n, [&](NP& c) {
-                          if (c) ++parents[c.get()];
-                        });
-                        js::for_each_child(n, [&](NP& c) {
-                          if (c) probe(*c);
-                        });
-                      };
-                      probe(*s);
-                      long shared = 0;
-                      for (auto& [node, cnt] : parents)
-                        if (cnt > 1) ++shared;
-                      std::cerr << "[lift] probe stmt " << sidx
-                                << " visits=" << visits
-                                << " unique_paths_done shared_children=" << shared << "\n";
-                    }
                     replacement.push_back(s ? clone_jn(*s) : nullptr);
-                    if (std::getenv("PROM_DEBUG"))
-                      std::cerr << "[lift] splice stmt done n=" << replacement.size() << "\n";
                     ++sidx;
                   }
                 }
@@ -2026,17 +1845,6 @@ void devirtualize(engine::Context& ctx) {
       ctx.bump("devirtualize.functions", static_cast<long>(graph.functions.size()));
       ++layers;
     }
-    if (std::getenv("PROM_DEBUG")) {
-      std::cerr << "[lift] post-passes\n";
-      static int dumped = 0;
-      if (dumped < 1) {
-        std::ofstream d("/tmp/native_lift_body.txt");
-        const std::u16string text = ctx.source();
-        d << std::string(text.begin(), text.end()) << "\n";
-        ++dumped;
-      }
-    }
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] pp fold\n";
     // flow.js: k.run (02-fold), o.run (05-if), n.run (03-str), p.run (idioms)
     {
       const std::size_t folded = passes::fold_constants(ctx.chunk());
@@ -2046,7 +1854,6 @@ void devirtualize(engine::Context& ctx) {
         ctx.bump("fold.count", static_cast<long>(folded));
       }
     }
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] pp cleanup\n";
     {
       const js::CleanupCounts counts = cleanup_if(ctx.chunk());
       const long total = static_cast<long>(counts.guards + counts.constants + counts.loops +
@@ -2067,14 +1874,12 @@ void devirtualize(engine::Context& ctx) {
       for (const auto& bump : bumps)
         if (bump.second) ctx.bump(std::string("guards.") + bump.first, bump.second);
     }
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] pp str\n";
     {
       const strpass::PassReport report =
           strpass::run_pass(ctx.chunk(), [&] { ctx.resolve(); });
       for (const auto& note : report.notes) ctx.note(note.first, note.second);
       for (const auto& bump : report.bumps) ctx.bump(bump.first, bump.second);
     }
-    if (std::getenv("PROM_DEBUG")) std::cerr << "[lift] pp idioms\n";
     {
       const std::size_t idioms = js::run_idioms(ctx.chunk());
       if (idioms) ctx.bump("idioms", static_cast<long>(idioms));

@@ -5960,16 +5960,6 @@ var ad = a((a, b) => {
     let f = i(b, [...e].sort((a, b) => a - b)),
       g = new Map();
     for (let a of c) a.leaf.id !== null && (a.id = a.leaf.id, a.successors = [], a.predecessors = [], g.set(a.id, a));
-    if (process.env.PROM_DEBUG) {
-      const fs = require("fs");
-      const rows = {};
-      for (const a of c) rows[a.id] = {kind: a.terminator.kind,
-        B: (a.terminator.B === null || a.terminator.B === undefined) ? null : a.terminator.B,
-        h: (a.terminator.h === null || a.terminator.h === undefined) ? null : a.terminator.h,
-        target: (a.terminator.target === null || a.terminator.target === undefined) ? null : a.terminator.target,
-        cond: !!a.terminator.condition};
-      fs.appendFileSync("/tmp/js_terms.log", JSON.stringify(rows) + "\n");
-    }
     let l = [];
     for (let a of g.values()) for (let b of o(a.terminator)) {
       let c = g.get(b);
@@ -6327,37 +6317,17 @@ var ag = a((a, b) => {
       }));
       f.size === 1 ? [b.follow] = [...f] : b.candidates = [...f];
     }
-    if (process.env.PROM_DEBUG) {
-      const fs = require("fs");
-      const rows = [];
-      for (const loop of f.values())
-        rows.push({header: loop.header.id, latches: loop.latches.map(x => x.id),
-                   follow: loop.follow ? loop.follow.id : null,
-                   candidates: (loop.candidates || []).map(x => x.id),
-                   exits: loop.exits.map(x => [x.from.id, x.to.id])});
-      fs.appendFileSync("/tmp/js_loops.log", JSON.stringify(rows) + "\n");
-    }
     return f;
   }
   function i(a) {
-    if (process.env.PROM_DEBUG) {
-      const fs = require("fs");
-      fs.appendFileSync("/tmp/js_members.log", JSON.stringify({entry: a.entry.id, members: [...a.members].sort((x, y) => x - y), blocks: a.blocks.map(x => x.id).sort((x, y) => x - y)}) + "\n");
-    }
     let {
         succ: b,
         pred: f
       } = g(a),
       i = c(a.entry, a => b.get(a) || [], a => f.get(a) || []),
       j = c(e, a => f.get(a) || [], a => b.get(a) || []),
-      k = h(a, i.idom, b);
-    if (process.env.PROM_DEBUG) {
-      const fs = require("fs");
-      const idom = {};
-      for (const [kk, vv] of i.idom) idom[kk && kk.id !== undefined ? kk.id : String(kk)] = vv && vv.id !== undefined ? vv.id : String(vv);
-      fs.appendFileSync("/tmp/js_idom.log", JSON.stringify(idom) + "\n");
-    }
-    let l = i.index,
+      k = h(a, i.idom, b),
+      l = i.index,
       m = [],
       n = new Set(),
       o = new Set();
@@ -6903,7 +6873,6 @@ var ah = a((a, b) => {
         h = g.container;
       if (a.kind === d["Index"]) {
         let i = v(b.block, a.base);
-        if (process.env.PROM_DEBUG) console.error("[bs-js] block=" + b.block.id + " tt=" + !!this.tt(i) + " xe=" + String(b.xe(a.index))); // DEBUG-TEMP
         if (this.tt(i)) {
           let d = this.nn(b, b.xe(a.index));
           if (d) return c.name(d);
@@ -6966,7 +6935,6 @@ var ah = a((a, b) => {
       return b.emitters.set(a, d), this.ys(d, a, b), d;
     }
     ys(a, b, d) {
-      if (process.env.PROM_DEBUG) console.error("[ys-js] block " + b.id); // DEBUG-TEMP
       let e = this.vm,
         f = b.statements,
         g = b.terminator,
@@ -7031,7 +6999,6 @@ var ah = a((a, b) => {
       let aa = z === null ? [] : p(z),
         ab = [];
       for (let a = 0; a < f.length; a += 1) x.has(a) || ab.push(a);
-      if (process.env.PROM_DEBUG) console.error("[skip-js] block=" + b.id + " x=" + JSON.stringify([...x]) + " ab=" + JSON.stringify(ab) + " gidx=" + g.index + " kind=" + g.kind); // DEBUG-TEMP
       const plan = createPlanner({
         block: b, active: ab, references: p, liveReads: q, exitRefs: aa.concat(t), lastWrite: m
       });
@@ -7046,7 +7013,6 @@ var ah = a((a, b) => {
             o = [],
             p = null,
             q = new Map(),
-            BLKP = b.id,
             t = a => {
               if (q.has(a)) return q.get(a);
               let b = f[a],
@@ -7058,7 +7024,7 @@ var ah = a((a, b) => {
             aa = -1,
             ac = a => {
               let b = t(a),
-                c = aa; if (process.env.PROM_DEBUG) console.error("[note-js] blk=" + BLKP + " idx=" + a + " cls=" + b + " boundary=" + (b === "store" ? v : b === "call" ? y : aa));
+                c = aa;
               b === "store" ? c = v : b === "call" && (c = y), a < c && (p === null && (p = {
                 small: a,
                 large: c
@@ -7069,10 +7035,9 @@ var ah = a((a, b) => {
             },
             ad = a => {
               if (!a || typeof a != "object") return a;
-              if (a.kind === s) { if (process.env.PROM_DEBUG) console.error("[web] Live block=" + b.id + " reg=" + a.reg + " web=" + i(a.reg)); return c.name(this["Qe"](d, i(a.reg))); } // DEBUG-TEMP
+              if (a.kind === s) return c.name(this["Qe"](d, i(a.reg)));
               if (a.kind === r) {
                 let g = h(a.index, a.slot);
-                if (process.env.PROM_DEBUG) console.error("[ref-js] blk=" + BLKP + " idx=" + a.index + " slot=" + a.slot + " mat=" + l.has(g) + " skip=" + x.has(a.index) + " drop=" + e.has(a.index));
                 if (l.has(g)) return c.name(this["Qe"](d, j(a.index, a.slot)));
                 if (x.has(a.index) || e.has(a.index)) return this.warn("dangling-value", {
                   block: b.id,
@@ -7089,12 +7054,11 @@ var ah = a((a, b) => {
               let b = f[a];
               return b.targets.some(a => !a.reg) || b.targets.some((b, c) => l.has(h(a, c))) ? !0 : b.targets.every((b, c) => (k.get(h(a, c)) || 0) === 0);
             });
-          if (process.env.PROM_DEBUG) console.error("[emit-js] block=" + b.id + " ae=" + JSON.stringify(ae) + " counts=" + JSON.stringify(ae.map(a => f[a].targets.map(t => k.get(h(a, f[a].targets.indexOf(t))) || 0)))); // DEBUG-TEMP
-          for (let a of ae) { let px = this.xs(a, f[a], d, {
+          for (let a of ae) n.push(...this.xs(a, f[a], d, {
             render: ad,
             note: ac,
             block: b
-          }); if (process.env.PROM_DEBUG) console.error("[px-js] block=" + b.id + " stmt=" + a + " produced=" + px.length); n.push(...px); }
+          }));
           let af = g.kind === "branch" ? ad(g.condition) : null,
             ag = z === null ? null : ad(f[z].exprs[0]);
           return {
@@ -7202,7 +7166,7 @@ var ah = a((a, b) => {
       let d = this["H"](a.header, b),
         e = as(d.condition(), a.negate),
         f = this["L"](a.body, b),
-        g = []; if (process.env.PROM_DEBUG) console.error("[ss-js] header=" + a.header.id + " stmts=" + d.statements.length + " body=" + f.length);
+        g = [];
       return d.statements.length === 0 ? g.push(c.ae(e, c.block(ah(f)))) : g.push(c.ae(c.boolean(!0), c.block(ah([...d.statements, c["Z"](as(e, !0), c.block([c["Ee"]()]), [], null), ...f])))), a.nt && g.push(d.returns()), g;
     }
     ot(a, b, e) {
@@ -7247,8 +7211,7 @@ var ah = a((a, b) => {
       m.xe = a => m["Cs"](m.block, a, m.block.os, m.block["Je"]), b["forEach"]((a, b) => {
         a && m.cells.set(`param:${b + 1}`, a);
       });
-      if (process.env.PROM_DEBUG) console.error("[ot-js] fn " + a.id + " blocks=" + a.blocks.length + " depth=" + e); // DEBUG-TEMP
-      for (let b of a.blocks) { try { this["H"](b, m); } catch (ex) { if (process.env.PROM_DEBUG) console.error("[ot-js-throw] block " + b.id + ": " + ex.message + " " + (ex.stack||"").split("\n").slice(0,4).join(" | ")); throw ex; } } // DEBUG-TEMP
+      for (let b of a.blocks) this["H"](b, m);
       let n = this["Fs"](m, a),
         o = this["L"](i.region, m),
         p = new Set();
@@ -9107,11 +9070,6 @@ var am = a((a, b) => {
         counter: c,
         varargs: t(b)
       });
-    if (process.env.PROM_DEBUG) {
-      const fs = require("fs");
-      fs.appendFileSync("/tmp/js_lift.log", "warnings=" + JSON.stringify(e.warnings.map(w => w.kind)) + "\n");
-      fs.writeFileSync("/tmp/js_lift_body.json", JSON.stringify(e.body, null, 1));
-    }
     for (let b of e.warnings) a.warn(`lift: ${b.kind} ${JSON.stringify(b)}`), a.bump(`lift.${b.kind}`);
     let f = z(a, b, e);
     f && a.bump("devirtualize.reseated", f);
@@ -13299,15 +13257,15 @@ var bg = a((a, b) => {
       step: b.name,
       pass: d,
       layer: e
-    }), c.trace || process.env.PROM_TRACE) { // DEBUG-TEMP
+    }), c.trace) {
       let f = require("fs"),
         g = require("path");
-      f["mkdirSync"](c.trace || process.env.PROM_TRACE, {
+      f["mkdirSync"](c.trace, {
         recursive: !0
       });
       let h = e > 1 ? `.layer${e}` : "",
         i = d > 1 ? `.pass${d}` : "";
-      f["writeFileSync"](g.join(c.trace || process.env.PROM_TRACE, `${b.name}${h}${i}.lua`), a.source(), "latin1");
+      f["writeFileSync"](g.join(c.trace, `${b.name}${h}${i}.lua`), a.source(), "latin1");
     }
   }
   function s(a, b, c, d) {

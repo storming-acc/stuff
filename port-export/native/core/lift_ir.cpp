@@ -998,28 +998,6 @@ Graph partition(detect::Instance& vm) {
     }
   }
 
-  if (std::getenv("PROM_DEBUG")) {
-    FILE* f = fopen("/tmp/native_terms.log", "a");
-    if (f) {
-      fputs("{", f);
-      bool first = true;
-      for (Block* b : ordered) {
-        if (!first) fputs(",", f);
-        first = false;
-        fprintf(f, "\"%ld\":{\"kind\":\"%s\",\"B\":", b->id, b->terminator.kind.c_str());
-        if (b->terminator.kind == "goto" || b->terminator.kind == "branch")
-          fprintf(f, "%ld", b->terminator.target);
-        else fputs("null", f);
-        fputs(",\"h\":", f);
-        if (b->terminator.kind == "branch" && b->terminator.h >= 0)
-          fprintf(f, "%ld", b->terminator.h);
-        else fputs("null", f);
-        fprintf(f, ",\"cond\":%s}", b->terminator.condition ? "true" : "false");
-      }
-      fputs("}\n", f);
-      fclose(f);
-    }
-  }
   // Edges and missing targets (flow.js ad.p `l`).
   for (Block* b : ordered) {
     for (long target : terminator_targets(b->terminator)) {
@@ -1135,22 +1113,6 @@ bool region_end(Block* b, const std::set<long>& members) {
 }  // namespace
 
 Structure structure_region(Graph& graph, const Graph::Region& fn) {
-  if (std::getenv("PROM_DEBUG")) {
-    FILE* f = fopen("/tmp/native_members.log", "a");
-    if (f) {
-      std::vector<long> mem(fn.members.begin(), fn.members.end());
-      std::vector<long> blk;
-      for (Block* b : fn.blocks) blk.push_back(b->id);
-      std::sort(mem.begin(), mem.end());
-      std::sort(blk.begin(), blk.end());
-      fprintf(f, "{\"entry\":%ld,\"members\":[", fn.entry ? fn.entry->id : -1);
-      for (size_t i = 0; i < mem.size(); ++i) fprintf(f, "%s%ld", i ? "," : "", mem[i]);
-      fputs("],\"blocks\":[", f);
-      for (size_t i = 0; i < blk.size(); ++i) fprintf(f, "%s%ld", i ? "," : "", blk[i]);
-      fputs("]}\n", f);
-      fclose(f);
-    }
-  }
   Structure out;
   out.graph = &graph;
   const std::set<long>& region_members = fn.members;
@@ -1195,20 +1157,6 @@ Structure structure_region(Graph& graph, const Graph::Region& fn) {
   Block* entry = fn.entry;
   DomTree dom = dominators(entry, succ_of, pred_of);
   DomTree rev = dominators(&kExit, pred_of, succ_of);  // reverse graph rooted at EXIT
-  if (std::getenv("PROM_DEBUG")) {
-    FILE* f = fopen("/tmp/native_idom.log", "a");
-    if (f) {
-      fputs("{", f);
-      bool first = true;
-      for (auto& [blk, par] : dom.idom) {
-        if (!first) fputs(",", f);
-        first = false;
-        fprintf(f, "\"%ld\":%ld", blk->id, par->id);
-      }
-      fputs("}\n", f);
-      fclose(f);
-    }
-  }
   out.dom_idom = dom.idom;
   out.vi_idom = rev.idom;
   out.dom_index = dom.index;
@@ -1300,37 +1248,6 @@ Structure structure_region(Graph& graph, const Graph::Region& fn) {
     }
   }
 
-  if (std::getenv("PROM_DEBUG")) {
-    std::string rows = "[";
-    bool first = true;
-    for (auto& [header, loop] : loops) {
-      if (!first) rows += ",";
-      first = false;
-      rows += "{\"header\":" + std::to_string(header->id) + ",\"latches\":[";
-      for (size_t i = 0; i < loop.latches.size(); ++i) {
-        if (i) rows += ",";
-        rows += std::to_string(loop.latches[i]->id);
-      }
-      rows += "],\"follow\":" + (loop.follow ? std::to_string(loop.follow->id) : std::string("null")) + ",\"candidates\":[";
-      for (size_t i = 0; i < loop.candidates.size(); ++i) {
-        if (i) rows += ",";
-        rows += std::to_string(loop.candidates[i]->id);
-      }
-      rows += "],\"exits\":[";
-      for (size_t i = 0; i < loop.exits.size(); ++i) {
-        if (i) rows += ",";
-        rows += "[" + std::to_string(loop.exits[i].first->id) + "," +
-                std::to_string(loop.exits[i].second->id) + "]";
-      }
-      rows += "]}";
-    }
-    rows += "]";
-    std::string err = std::getenv("PROM_DEBUG") ? std::string(std::getenv("PROM_DEBUG")) : "";
-    if (!err.empty()) {
-      FILE* f = fopen("/tmp/native_loops.log", "a");
-      if (f) { fprintf(f, "%s\n", rows.c_str()); fclose(f); }
-    }
-  }
   // Export the loop table (header -> Loop) before building regions.
   for (auto& [header, info] : loops) {
     auto loop = std::make_shared<Structure::Loop>();
@@ -1662,26 +1579,16 @@ Structure structure_region(Graph& graph, const Graph::Region& fn) {
 // ---------------------------------------------------------------------------------------------
 
 static NP clone_jn_impl(JN& node);
-static long g_clone_count = 0;
 NP clone_jn(JN& node) {
   {
     static thread_local std::vector<const JN*> on_path;
     static thread_local std::unordered_set<const JN*> on_set;
-    if ((++g_clone_count % 2000000) == 0)
-      std::fprintf(stderr, "[clone] count=%ld depth=%zu\n", g_clone_count, on_path.size());
     if (on_path.size() > 400000) {
-      std::fprintf(stderr, "[clone] depth explosion at kind=%d count=%ld\n",
-                   (int)node.kind, g_clone_count);
+      std::fprintf(stderr, "[clone] depth limit exceeded at kind=%d\n", (int)node.kind);
       std::abort();
     }
     if (on_set.count(&node)) {
-      std::fprintf(stderr, "[clone] CYCLE at kind=%d depth=%zu count=%ld\n",
-                   (int)node.kind, on_path.size(), g_clone_count);
-      void* frames[32];
-      int n = backtrace(frames, 32);
-      char** syms = backtrace_symbols(frames, n);
-      for (int i = 0; i < n && i < 12; ++i) std::fprintf(stderr, "  %s\n", syms[i]);
-      std::free(syms);
+      std::fprintf(stderr, "[clone] cycle at kind=%d depth=%zu\n", (int)node.kind, on_path.size());
       std::abort();
     }
     on_path.push_back(&node);

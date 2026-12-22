@@ -102,24 +102,7 @@ void help() {
 }
 }
 
-#include <execinfo.h>
-#include <csignal>
-#include <unistd.h>
-static void sigalrm_backtrace(int) {
-  void* frames[256];
-  int n = backtrace(frames, 256);
-  char** syms = backtrace_symbols(frames, n);
-  fprintf(stderr, "[alarm] stack:\n");
-  for (int i = 0; i < n; ++i) fprintf(stderr, "  %s\n", syms[i]);
-  free(syms);
-  _exit(3);
-}
-
 int main(int argc, char** argv) {
-  signal(SIGALRM, sigalrm_backtrace);
-  signal(SIGSEGV, sigalrm_backtrace);
-  signal(SIGABRT, sigalrm_backtrace);
-  alarm(300);
   bool format = false, optimize = false, rename = false, analyze = false, check = false, run = false;
   bool deobfuscate = false, show_ms = false;
   std::string input_path, output_path;
