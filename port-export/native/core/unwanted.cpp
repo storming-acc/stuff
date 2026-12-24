@@ -320,7 +320,8 @@ class Dead {
     for (JN* block : blocks) {
       for (auto& statement : block->list) {
         JN& e = *statement;
-        if (e.kind == JK::FunctionDeclaration) {
+        // src/flow.js ao.p: goto, label, and function declarations are always live.
+        if (e.kind == JK::FunctionDeclaration || e.kind == JK::Goto || e.kind == JK::Label) {
           out.push_back(&e);
           continue;
         }
