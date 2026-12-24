@@ -512,8 +512,10 @@ bool block_pure(JN* block, Facts& b, Set& seen, int depth, const ScopeFrame& fra
   if (frame.locals) local.locals = *frame.locals;
   for (const auto& statement : block->list) {
     const bool ok = statement_pure(statement.get(), b, seen, depth + 1, local);
-    if (local.locals) declared_by(*statement, *local.locals);
+    // A null entry is not pure (statement_pure returns false), so bail out before declared_by
+    // dereferences it. The declarations only matter when the block stays pure.
     if (!ok) return false;
+    if (local.locals) declared_by(*statement, *local.locals);
   }
   return true;
 }
