@@ -378,7 +378,8 @@ CellsAnalysis cells_analysis(detect::Instance& vm, Graph& graph, const Graph::Re
   const std::function<bool(const Term*)> slot_pred = [&](const Term* t) -> bool {
     const Binding* b = de(t);
     if (!b) return false;
-    return b == vm.container.args || b == vm.container.upvals || b == vm.container.qn;
+    // flow.js z: the slot predicate is the upvalue container only (container.Qt = q(upvals)).
+    return b == vm.container.upvals;
   };
   const std::function<bool(const Term*)> alloc_pred = [&](const Term* t) -> bool {
     if (!vm.upvalues) return false;
