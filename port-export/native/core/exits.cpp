@@ -33,6 +33,21 @@ bool splice_safe(const JN& block) {
   return true;
 }
 
+// src/flow.js `q` as JS sees it: synthetic wrappers (wrap_block) are already flattened there, so
+// their contents count as direct statements. Labels also block splicing, as in flow.js `q`.
+bool splice_safe_flat(const JN& block) {
+  for (const auto& statement : block.list) {
+    if (statement->kind == JK::LocalDeclaration || statement->kind == JK::LocalFunction ||
+        statement->kind == JK::Label) {
+      return false;
+    }
+    if (statement->kind == JK::Do && statement->qs && statement->a && !splice_safe_flat(*statement->a)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // src/flow.js `i`: the block is exactly one `if` statement.
 bool single_if(const JN* block) {
   return block && block->list.size() == 1 && block->list[0]->kind == JK::If;
@@ -107,7 +122,7 @@ std::size_t guard_else_blocks(JN& chunk) {
       JN* statement = list[a].get();
       if (statement->kind != JK::If || !ends_in_exit(statement->b.get()) || !statement->elifs.empty()) continue;
       JN* otherwise = statement->els.get();
-      if (!otherwise || !splice_safe(*otherwise) || single_if(otherwise)) continue;
+      if (!otherwise || !splice_safe_flat(*otherwise) || single_if(otherwise)) continue;
       NP block = std::move(statement->els);
       std::vector<NP> moved = std::move(block->list);
       list.insert(list.begin() + static_cast<std::ptrdiff_t>(a + 1), std::make_move_iterator(moved.begin()),
