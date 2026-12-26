@@ -682,7 +682,8 @@ std::map<const Binding*, S> suggest(JN& root) {
     }
     if ((node->kind == JK::LocalFunction || node->kind == JK::NumericFor) && node->binding &&
         is_own(node->binding) && !out.count(node->binding)) {
-      pending.emplace_back(node->binding, node->kind == JK::LocalFunction);
+      // flow.js h: local functions are not collected for the call-based `fn` word (they take `f`).
+      pending.emplace_back(node->binding, false);
     }
   });
   if (!pending.empty()) {
